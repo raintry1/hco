@@ -1,16 +1,39 @@
 import { NextResponse } from 'next/server';
 import type { SupabaseClient, User } from '@supabase/supabase-js';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, createAdminClient } from '@/lib/supabase/server';
 
 /**
  * Server-only admin helpers. Authorization is ultimately enforced by Supabase
  * RLS (is_admin()); these helpers gate the UI/route layer for good UX.
- * Never use the service-role key anywhere in this flow.
+ *
+ * The service-role key is used in exactly one narrow place — promoting a
+ * allowlisted email to role = 'admin' when it signs in (see ensureAdminRole).
+ * It never leaves the server, and no browser code ever sees the allowlist.
  */
 
 export interface AdminSession {
   supabase: SupabaseClient;
   user: User;
+}
+
+/**
+ * Emails allowed to hold the admin role, read from the server-only ADMIN_EMAILS
+ * env var (comma-separated, case-insensitive).
+ *
+ * Deliberately NOT a NEXT_PUBLIC_ variable: this list must never be inlined
+ * into the client bundle, or any visitor could read who the admins are.
+ */
+export function getAdminEmails(): string[] {
+  return (process.env.ADMIN_EMAILS ?? '')
+    .split(',')
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+/** True when the email is on the server-side admin allowlist. */
+export function isAllowlistedAdminEmail(email?: string | null): boolean {
+  if (!email) return false;
+  return getAdminEmails().includes(email.trim().toLowerCase());
 }
 
 /** Current session user + server client, or null when signed out. */
@@ -36,11 +59,61 @@ export async function isAdminUser(
   return data?.role === 'admin';
 }
 
+/**
+ * Grants the admin role to an allowlisted email and reports whether the user
+ * now holds it. Server-only: the write goes through the service-role client so
+ * a normal user can never promote themselves.
+ *
+ * Only ever promotes — it never touches any other user's role, so nothing a
+ * non-allowlisted visitor does here can change their own access.
+ */
+export async function ensureAdminRole(
+  supabase: SupabaseClient,
+  user: User
+): Promise<boolean> {
+  if (!isAllowlistedAdminEmail(user.email)) return false;
+  if (await isAdminUser(supabase, user.id)) return true;
+
+  try {
+    const admin = createAdminClient();
+    const { error } = await admin
+      .from('profiles')
+      .update({ role: 'admin' })
+      .eq('id', user.id);
+    return !error;
+  } catch {
+    // Service-role key missing or the update failed — treat as non-admin
+    // rather than failing open.
+    return false;
+  }
+}
+
+/**
+ * Resolves admin access for a signed-in user.
+ *
+ * Two conditions must both hold:
+ *   1. the email is on the server-side ADMIN_EMAILS allowlist, and
+ *   2. the profiles row carries role = 'admin'.
+ *
+ * Allowlisted emails are promoted on demand, so a new admin needs no manual
+ * database edit. Non-allowlisted users are rejected even if a stale
+ * role = 'admin' row exists, which keeps the env var the single source of
+ * truth. With no allowlist configured at all we fall back to the database
+ * role alone, so an unset variable can never lock everyone out.
+ */
+async function hasAdminAccess(session: AdminSession): Promise<boolean> {
+  if (getAdminEmails().length === 0) {
+    return isAdminUser(session.supabase, session.user.id);
+  }
+  if (!isAllowlistedAdminEmail(session.user.email)) return false;
+  return ensureAdminRole(session.supabase, session.user);
+}
+
 /** Session + admin role, or null (used by pages to redirect to /login). */
 export async function getAdminSession(): Promise<AdminSession | null> {
   const session = await getSessionUser();
   if (!session) return null;
-  if (!(await isAdminUser(session.supabase, session.user.id))) return null;
+  if (!(await hasAdminAccess(session))) return null;
   return session;
 }
 
@@ -59,7 +132,7 @@ export async function requireAdminForRoute(): Promise<
       response: NextResponse.json({ error: 'Sign in required.' }, { status: 401 }),
     };
   }
-  if (!(await isAdminUser(session.supabase, session.user.id))) {
+  if (!(await hasAdminAccess(session))) {
     return {
       response: NextResponse.json(
         { error: 'Admin access required.' },

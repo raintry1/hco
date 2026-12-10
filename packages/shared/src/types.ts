@@ -29,12 +29,22 @@ export interface Tag {
   createdAt: string;
 }
 
+/**
+ * How a post body is authored and rendered.
+ *   markdown — the default; parsed into elements by ArticleContent
+ *   html     — trusted raw HTML from an admin author, rendered as-is
+ *   text     — plain text; blank lines become paragraphs, newlines break
+ */
+export type PostContentFormat = 'markdown' | 'html' | 'text';
+
 export interface Post {
   id: string;
   slug: string;
   title: string;
   description: string;
   content: string;
+  /** Absent means 'markdown' (the database default). */
+  contentFormat?: PostContentFormat;
   coverImage?: string;
   authorId: string;
   categoryId: string;

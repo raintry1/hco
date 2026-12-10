@@ -6,7 +6,7 @@ import { formatDate } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { DeletePostButton } from './post-actions';
+import { DeletePostButton, PostStatusButton } from './post-actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -63,21 +63,31 @@ export default async function AdminPostsPage() {
                           ) : (
                             <Badge variant="secondary">Draft</Badge>
                           )}
-                          {post.featured && <Badge variant="purple">Featured</Badge>}
+                          {post.featured && <Badge variant="brand">Featured</Badge>}
                           {post.trending && <Badge>Trending</Badge>}
                           {post.categoryName && (
                             <Badge variant="outline">{post.categoryName}</Badge>
                           )}
                         </div>
-                        <Link
-                          href={`/blog/${post.slug}`}
-                          className="text-lg font-semibold hover:text-primary transition-colors line-clamp-1"
-                        >
-                          {post.title}
-                        </Link>
+                        {post.status === 'published' ? (
+                          <Link
+                            href={`/blog/${post.slug}`}
+                            className="text-lg font-semibold hover:text-primary transition-colors line-clamp-1"
+                          >
+                            {post.title}
+                          </Link>
+                        ) : (
+                          // Drafts have no public page, so linking the title to
+                          // /blog/{slug} would only land on a 404.
+                          <span className="text-lg font-semibold line-clamp-1">
+                            {post.title}
+                          </span>
+                        )}
                         <div className="flex flex-wrap items-center gap-4 mt-2 text-sm text-muted-foreground">
                           <span className="flex items-center gap-1 font-mono">
-                            /blog/{post.slug}
+                            {post.status === 'published'
+                              ? `/blog/${post.slug}`
+                              : 'draft · not public'}
                           </span>
                           <span className="flex items-center gap-1">
                             <Clock className="h-3.5 w-3.5" aria-hidden="true" />
@@ -91,7 +101,8 @@ export default async function AdminPostsPage() {
                           </span>
                         </div>
                       </div>
-                      <div className="flex-shrink-0 flex items-center gap-2">
+                      <div className="flex-shrink-0 flex items-start gap-2">
+                        <PostStatusButton postId={post.id} status={post.status} />
                         <Button variant="outline" size="sm" asChild>
                           <Link href={`/admin/posts/${post.id}/edit`}>Edit</Link>
                         </Button>

@@ -1,10 +1,12 @@
-import { Metadata } from 'next';
-import { siteConfig } from '@/lib/site-config';
+import type { Metadata } from 'next';
+import { siteConfig, pageMetadata } from '@/lib/site-config';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: 'Security',
-  description: 'How Hackers Colony Official protects the platform, and how to report vulnerabilities.',
-};
+  description:
+    'How Hackers Colony protects the platform, and how to report vulnerabilities.',
+  path: '/security',
+});
 
 const email = siteConfig.links.email.replace('mailto:', '');
 
@@ -19,7 +21,7 @@ const practices = [
   },
   {
     heading: 'Transport & platform',
-    body: 'HTTPS everywhere (Vercel + Render + Supabase). Secrets live in environment variables, never in the repository.',
+    body: 'HTTPS everywhere (self-hosted VPS + Supabase). Secrets live in environment variables, never in the repository.',
   },
 ];
 

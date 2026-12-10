@@ -1,4 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { AuthSessionMissingError } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
@@ -83,7 +84,10 @@ export async function POST(
     const userClient = createClient();
     const { data: userData, error: userError } = await userClient.auth.getUser();
 
-    if (userError) {
+    // Logged-out visitors have no session, which supabase-js reports as
+    // AuthSessionMissingError. That is not a failure — it is the anonymous
+    // path below. Only genuine auth failures are fatal.
+    if (userError && !(userError instanceof AuthSessionMissingError)) {
       console.error('[api/content/posts/[id]/view] auth lookup failed', userError);
       return jsonError('Failed to identify viewer.', 500);
     }

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { PostContentFormat } from '@hco/shared';
 import type { PostInput } from '@/lib/post-input';
 import { slugify, calculateReadingTime } from '@/lib/utils';
 
@@ -25,6 +26,7 @@ export interface AdminPost {
   title: string;
   description: string;
   content: string;
+  contentFormat: PostContentFormat;
   coverImageUrl: string | null;
   authorId: string;
   authorName: string | null;
@@ -43,7 +45,7 @@ export interface AdminPost {
 }
 
 const POST_SELECT = `
-  id, slug, title, description, content, cover_image_url, author_id,
+  id, slug, title, description, content, content_format, cover_image_url, author_id,
   category_id, published_at, updated_at, reading_time, view_count,
   featured, trending, status, seo_title, seo_description,
   category:categories(id, name),
@@ -57,6 +59,7 @@ interface PostRow {
   title: string;
   description: string;
   content: string;
+  content_format: string | null;
   cover_image_url: string | null;
   author_id: string;
   category_id: string;
@@ -74,6 +77,11 @@ interface PostRow {
   tags: { tag_id: string }[] | null;
 }
 
+/** Absent/unknown values fall back to 'markdown' (the database default). */
+function normalizeFormat(value: string | null | undefined): PostContentFormat {
+  return value === 'html' || value === 'text' ? value : 'markdown';
+}
+
 function mapPost(row: unknown): AdminPost {
   const p = row as PostRow;
   return {
@@ -82,6 +90,7 @@ function mapPost(row: unknown): AdminPost {
     title: p.title,
     description: p.description,
     content: p.content,
+    contentFormat: normalizeFormat(p.content_format),
     coverImageUrl: p.cover_image_url,
     authorId: p.author_id,
     authorName: p.author?.display_name ?? null,
@@ -223,6 +232,7 @@ export async function createPost(
       title: input.title,
       description: input.description,
       content: input.content,
+      content_format: input.contentFormat,
       cover_image_url: input.coverImageUrl ?? null,
       author_id: authorId, // always the authenticated admin — never client data
       category_id: input.categoryId,
@@ -293,6 +303,7 @@ export async function updatePost(
       title: input.title,
       description: input.description,
       content: input.content,
+      content_format: input.contentFormat,
       cover_image_url: input.coverImageUrl ?? null,
       category_id: input.categoryId,
       published_at: publishedAt,
@@ -357,6 +368,34 @@ export async function updatePost(
     }
   }
 
+  return fetchPost(supabase, id);
+}
+
+/**
+ * Publishes or unpublishes a post. Publishing stamps published_at the first
+ * time; reverting to draft clears it (the posts table requires a date only
+ * while status = 'published'). Runs as the signed-in admin, so RLS gates it.
+ */
+export async function setPostStatus(
+  supabase: SupabaseClient,
+  id: string,
+  status: 'draft' | 'published'
+): Promise<AdminPost> {
+  const existing = await fetchPost(supabase, id); // 404 when missing
+
+  let publishedAt = existing.publishedAt;
+  if (status === 'published' && !publishedAt) {
+    publishedAt = new Date().toISOString();
+  } else if (status === 'draft') {
+    publishedAt = null;
+  }
+
+  const { error } = await supabase
+    .from('posts')
+    .update({ status, published_at: publishedAt })
+    .eq('id', id);
+
+  if (error) throw new ApiError(500, error.message);
   return fetchPost(supabase, id);
 }
 

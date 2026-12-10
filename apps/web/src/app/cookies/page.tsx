@@ -1,9 +1,11 @@
-import { Metadata } from 'next';
+import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/site-config';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: 'Cookie Policy',
-  description: 'Which cookies Hackers Colony Official uses and why.',
-};
+  description: 'Which cookies Hackers Colony uses and why.',
+  path: '/cookies',
+});
 
 const sections = [
   {

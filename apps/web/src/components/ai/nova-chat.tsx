@@ -1,207 +1,464 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Send, RotateCcw, Loader2 } from 'lucide-react';
+import {
+  Send,
+  RotateCcw,
+  Loader2,
+  Copy,
+  Check,
+  Trash2,
+  Bot,
+  CornerDownLeft,
+  ShieldCheck,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import {
+  NOVA,
+  NOVA_HISTORY_KEY,
+  NOVA_STARTERS,
+  describeNovaError,
+  extractNovaText,
+} from '@/lib/nova-config';
 
 interface Msg {
   id: number;
-  who: 'bot' | 'user';
-  html: string;
+  role: 'user' | 'nova';
+  text: string;
+  /** Set on a Nova message that failed; it can be retried. */
+  failed?: boolean;
 }
 
-const CHIPS = [
-  'Termux kya hai? short me samjhao',
-  'OTP bypass kaise hota hai?',
-  'Bug bounty kaise start karu beginner ke liye?',
-  'Kali Nethunter Android me kaise install kare?',
-  'Phishing attack se kaise bache?',
-];
-
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
-function renderText(text: string): string {
-  return escapeHtml(text)
-    .replace(/\n/g, '<br>')
-    .replace(/(https?:\/\/[^\s<]+|www\.[^\s<]+)/g, (url) => {
-      const href = url.startsWith('http') ? url : `https://${url}`;
-      return `<a href="${href}" target="_blank" rel="noopener" class="text-primary underline">${url}</a>`;
-    });
-}
-
-function pickReply(data: unknown): string {
-  if (typeof data === 'string') return data;
-  if (data && typeof data === 'object') {
-    const keys = ['reply', 'message', 'response', 'text', 'content', 'answer', 'output'];
-    for (const k of keys) {
-      const v = (data as Record<string, unknown>)[k];
-      if (typeof v === 'string' && v.trim()) return v;
-    }
-    return JSON.stringify(data);
-  }
-  return String(data);
-}
+const GREETING = `Hey! I'm Nova, the ${NOVA.identity}. 🔐 Ask me anything about cybersecurity, Termux or tech — type below, or try one of the suggestions above. 😊`;
 
 let nextId = 1;
 
+function messageId() {
+  return nextId++;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * Minimal, safe renderer: everything is HTML-escaped first, then a small set of
+ * markdown-ish tokens (bold, inline code, links, line breaks) is wrapped in
+ * tags we control. No raw HTML from the model ever reaches the DOM.
+ */
+function renderText(text: string): string {
+  return escapeHtml(text)
+    .replace(/\*\*([^*\n]+)\*\*/g, '<strong class="font-semibold text-foreground">$1</strong>')
+    .replace(/`([^`\n]+)`/g, '<code class="rounded border border-border bg-muted/60 px-1 py-0.5 font-mono text-[0.85em]">$1</code>')
+    .replace(/\\n/g, '<br>')
+    .replace(/\n/g, '<br>')
+    .replace(/(https?:\/\/[^\s<]+|www\.[^\s<]+)/g, (url) => {
+      const href = url.startsWith('http') ? url : `https://${url}`;
+      return `<a href="${href}" target="_blank" rel="noopener noreferrer" class="text-primary underline underline-offset-2">${url}</a>`;
+    });
+}
+
+/** Reads the stored session, tolerating anything malformed in localStorage. */
+function loadStoredMessages(): Msg[] | null {
+  try {
+    const raw = window.localStorage.getItem(NOVA_HISTORY_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    const list = (parsed as { messages?: unknown }).messages;
+    if (!Array.isArray(list)) return null;
+
+    const messages = list
+      .filter((item): item is { role: string; text: string } => {
+        const candidate = item as { role?: unknown; text?: unknown };
+        return (
+          typeof candidate?.text === 'string' &&
+          (candidate.role === 'user' || candidate.role === 'nova')
+        );
+      })
+      .map((item) => ({
+        id: messageId(),
+        role: item.role === 'user' ? ('user' as const) : ('nova' as const),
+        text: item.text,
+      }));
+
+    return messages.length ? messages : null;
+  } catch {
+    return null;
+  }
+}
+
 export function NovaChat() {
-  const [msgs, setMsgs] = useState<Msg[]>([
-    {
-      id: 0,
-      who: 'bot',
-      html: renderText(
-        "Hey! Main Nova AI hun 🤖 Cybersecurity, Termux, ya tech — kuch bhi pucho. Upar chips dabao ya neeche likho 😊"
-      ),
-    },
-  ]);
+  const [messages, setMessages] = useState<Msg[]>([{ id: 0, role: 'nova', text: GREETING }]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
-  const [lastQuery, setLastQuery] = useState('');
+  const [restored, setRestored] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const stickToBottom = useRef(true);
+  const inputRef = useRef<HTMLInputElement>(null);
 
+  const starters = useMemo(() => NOVA_STARTERS, []);
+
+  // Restore this session's history once, on the client.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [msgs, busy]);
+    const stored = loadStoredMessages();
+    if (stored) setMessages([{ id: 0, role: 'nova', text: GREETING }, ...stored]);
+    setRestored(true);
+  }, []);
 
-  const send = async (text: string) => {
-    const q = text.trim();
-    if (!q || busy) return;
-    setBusy(true);
-    setLastQuery(q);
-    setMsgs((prev) => [...prev, { id: nextId++, who: 'user', html: renderText(q) }]);
-    setInput('');
-
-    const thinkingId = nextId++;
-    setMsgs((prev) => [...prev, { id: thinkingId, who: 'bot', html: '__thinking__' }]);
-
+  // Persist the session (excluding transient states) after every change.
+  useEffect(() => {
+    if (!restored) return;
     try {
-      const res = await fetch(`/api/ai/ask?q=${encodeURIComponent(q)}`);
-      const data: unknown = await res.json();
-      if (data && typeof data === 'object' && 'error' in data) {
-        throw new Error(String((data as Record<string, unknown>).error));
+      const persistable = messages
+        .filter((m) => m.id !== 0 && !m.failed)
+        .map((m) => ({ role: m.role, text: m.text }));
+      if (persistable.length === 0) {
+        window.localStorage.removeItem(NOVA_HISTORY_KEY);
+        return;
       }
-      const reply = pickReply(data);
-      setMsgs((prev) => prev.map((m) => (m.id === thinkingId ? { ...m, html: renderText(reply) } : m)));
-    } catch (err) {
-      const detail = err instanceof Error ? err.message : 'request failed';
-      setMsgs((prev) =>
-        prev.map((m) =>
-          m.id === thinkingId
-            ? { ...m, html: renderText(`Nova AI se connect nahi ho paya (${detail}). Retry dabao. 😅__retry__`) }
-            : m
-        )
+      window.localStorage.setItem(
+        NOVA_HISTORY_KEY,
+        JSON.stringify({ savedAt: new Date().toISOString(), messages: persistable })
       );
-    } finally {
-      setBusy(false);
+    } catch {
+      // Storage full or blocked (private mode) — the chat still works.
     }
+  }, [messages, restored]);
+
+  // Auto-scroll, but never yank the view away from a user who scrolled up.
+  useEffect(() => {
+    if (!stickToBottom.current) return;
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [messages, busy]);
+
+  const onScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
   };
 
+  const ask = useCallback(
+    async (question: string) => {
+      const query = question.trim();
+      if (!query || busy) return;
+
+      setBusy(true);
+      setInput('');
+      stickToBottom.current = true;
+
+      const pendingId = messageId();
+      setMessages((prev) => [
+        ...prev,
+        { id: messageId(), role: 'user', text: query },
+        { id: pendingId, role: 'nova', text: '' },
+      ]);
+
+      try {
+        const res = await fetch('/api/nova', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: query }),
+          cache: 'no-store',
+        });
+
+        const data: unknown = await res.json().catch(() => null);
+
+        if (!res.ok) {
+          const detail =
+            data && typeof data === 'object' && typeof (data as { error?: unknown }).error === 'string'
+              ? String((data as { error: string }).error)
+              : `Request failed (${res.status}).`;
+          throw new Error(detail);
+        }
+
+        const reply = extractNovaText(data);
+        if (!reply) {
+          throw new Error(`Unexpected response from the AI: ${describeNovaError(data)}`);
+        }
+
+        setMessages((prev) => prev.map((m) => (m.id === pendingId ? { ...m, text: reply } : m)));
+      } catch (err) {
+        const detail = err instanceof Error ? err.message : 'unknown error';
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === pendingId
+              ? { ...m, text: `Could not reach Nova — ${detail}`, failed: true }
+              : m
+          )
+        );
+      } finally {
+        setBusy(false);
+        stickToBottom.current = true;
+        inputRef.current?.focus();
+      }
+    },
+    [busy]
+  );
+
+  const retryLast = () => {
+    const lastUser = [...messages].reverse().find((m) => m.role === 'user');
+    if (!lastUser) return;
+    setMessages((prev) => prev.filter((m) => !m.failed));
+    void ask(lastUser.text);
+  };
+
+  const clearChat = () => {
+    setMessages([{ id: 0, role: 'nova', text: GREETING }]);
+    try {
+      window.localStorage.removeItem(NOVA_HISTORY_KEY);
+    } catch {
+      // ignore
+    }
+    inputRef.current?.focus();
+  };
+
+  const hasConversation = messages.some((m) => m.role === 'user');
+
   return (
-    <div className="w-full max-w-4xl mx-auto">
-      <Card className="overflow-hidden border-primary/25 shadow-2xl shadow-purple-500/10">
-        {/* Hero */}
-        <div className="flex items-center gap-4 p-5 sm:p-6 bg-gradient-to-r from-purple-700/60 via-purple-500/25 to-fuchsia-500/40 border-b border-primary/30">
-          <div className="shrink-0 w-[52px] h-[52px] rounded-full flex items-center justify-center text-lg font-extrabold text-white bg-[radial-gradient(circle_at_30%_30%,#d8b4fe,#7e22ce_70%)] shadow-[0_0_24px_rgba(168,85,247,0.7)]">
-            AI
+    <div className="mx-auto flex w-full max-w-4xl flex-col">
+      <Card className="relative flex h-[min(78vh,760px)] flex-col overflow-hidden rounded-xl border-border shadow-2xl shadow-emerald-500/5">
+        <div className="hc-chat-grid pointer-events-none absolute inset-0" aria-hidden="true" />
+
+        {/* Header */}
+        <div className="relative flex items-center gap-3 border-b border-border bg-card/85 p-4 backdrop-blur sm:px-5">
+          <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-primary/40 bg-primary/10">
+            <Bot className="h-5 w-5 text-emerald-300" aria-hidden="true" />
+            <span
+              className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-card bg-emerald-400"
+              aria-hidden="true"
+            />
           </div>
-          <div className="flex-1">
-            <h1 className="text-xl font-bold text-white">Nova AI</h1>
-            <p className="text-sm text-purple-100 flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-green-400 shadow-[0_0_8px_#4ade80]" />
-              Online — Hinglish · Hindi · English
+
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="truncate text-base font-semibold">Nova</h1>
+              <span className="rounded border border-border bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                {NOVA.identity}
+              </span>
+            </div>
+            <p className="hc-chat-kicker mt-1 truncate text-emerald-400/80">
+              english · hindi support
             </p>
           </div>
-          <Link href="/chat">
-            <Button variant="outline" size="sm" className="bg-white/10 border-white/30 text-white hover:bg-white/25">
-              ⚡ Bolt Bot
+
+          <div className="flex items-center gap-2">
+            <span className="hidden items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2 py-1 font-mono text-[10px] text-muted-foreground sm:flex">
+              <ShieldCheck className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+              session · this device
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={clearChat}
+              disabled={!hasConversation}
+              className="gap-2"
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Clear</span>
+              <span className="sr-only sm:hidden">Clear chat</span>
             </Button>
-          </Link>
+          </div>
         </div>
 
-        {/* Chips */}
-        <div className="flex gap-2 px-4 pt-4 overflow-x-auto">
-          {CHIPS.map((c) => (
+        {/* Starter prompts */}
+        <div className="relative flex items-center gap-2 overflow-x-auto border-b border-border bg-muted/20 px-4 py-2.5">
+          <span className="hc-chat-kicker shrink-0 pr-1 text-muted-foreground/60">try</span>
+          {starters.map((starter) => (
             <button
-              key={c}
-              onClick={() => void send(c)}
+              key={starter}
+              type="button"
+              onClick={() => void ask(starter)}
               disabled={busy}
-              className="shrink-0 px-4 py-2 rounded-full text-xs text-purple-300 bg-primary/10 border border-primary/35 hover:bg-primary/25 hover:text-white transition-colors disabled:opacity-50"
+              className="shrink-0 rounded-md border border-border bg-background/60 px-2.5 py-1.5 font-mono text-[11px] text-muted-foreground transition-colors hover:border-primary/40 hover:text-emerald-300 disabled:opacity-50"
             >
-              {c}
+              <span className="mr-1 text-emerald-400/70" aria-hidden="true">
+                ?
+              </span>
+              {starter}
             </button>
           ))}
         </div>
 
         {/* Messages */}
-        <div className="p-4 sm:p-5 space-y-4 min-h-[50vh]" aria-live="polite">
-          {msgs.map((m) => (
-            <div key={m.id} className={`flex gap-2.5 items-end max-w-[90%] ${m.who === 'user' ? 'ml-auto flex-row-reverse' : ''}`}>
-              <div
-                className={`w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-[0.7rem] font-extrabold ${
-                  m.who === 'bot'
-                    ? 'text-white bg-[radial-gradient(circle_at_30%_30%,#d8b4fe,#7e22ce_70%)]'
-                    : 'text-purple-300 bg-muted border border-primary/40'
-                }`}
-              >
-                {m.who === 'bot' ? 'AI' : 'You'}
-              </div>
-              <div className="min-w-0">
-                <div
-                  className={`px-4 py-3 rounded-2xl text-sm leading-relaxed break-words ${
-                    m.who === 'bot'
-                      ? 'bg-card border border-primary/20 rounded-bl-md'
-                      : 'bg-gradient-to-r from-purple-700 to-purple-500 text-white rounded-br-md'
-                  }`}
-                  dangerouslySetInnerHTML={{
-                    __html: m.html === '__thinking__'
-                      ? '<span class="inline-flex gap-1"><span class="w-1.5 h-1.5 rounded-full bg-purple-400 animate-bounce"></span><span class="w-1.5 h-1.5 rounded-full bg-purple-400 animate-bounce" style="animation-delay:0.2s"></span><span class="w-1.5 h-1.5 rounded-full bg-purple-400 animate-bounce" style="animation-delay:0.4s"></span></span>'
-                      : m.html.replace('__retry__', ''),
-                  }}
-                />
-                {m.html.includes('__retry__') && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="mt-2 gap-1.5"
-                    onClick={() => void send(lastQuery)}
-                    disabled={busy}
-                  >
-                    {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
-                    Retry
-                  </Button>
-                )}
-              </div>
-            </div>
+        <div
+          ref={scrollRef}
+          onScroll={onScroll}
+          role="log"
+          aria-live="polite"
+          aria-label="Chat with Nova AI"
+          className="relative flex-1 space-y-5 overflow-y-auto p-4 sm:p-5"
+        >
+          {messages.map((m) => (
+            <MessageBubble key={m.id} message={m} busy={busy} onRetry={retryLast} />
           ))}
           <div ref={bottomRef} />
         </div>
 
-        {/* Input */}
+        {/* Composer */}
         <form
-          className="flex gap-2.5 p-4 border-t border-primary/20"
+          className="relative border-t border-border bg-card/85 p-3 backdrop-blur sm:p-4"
           onSubmit={(e) => {
             e.preventDefault();
-            void send(input);
+            void ask(input);
           }}
         >
-          <label htmlFor="nova-input" className="sr-only">Ask Nova AI</label>
-          <input
-            id="nova-input"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Nova AI se kuch pucho..."
-            autoComplete="off"
-            className="flex-1 px-5 py-3 rounded-full border border-primary/35 bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary text-sm"
-          />
-          <Button type="submit" size="icon" className="rounded-full w-12 h-12 shrink-0" disabled={busy || !input.trim()} aria-label="Send">
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-          </Button>
+          <div className="flex items-center gap-2">
+            <label htmlFor="nova-input" className="sr-only">
+              Ask Nova AI
+            </label>
+            <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-border bg-background px-3 transition focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/20">
+              <span className="hc-prompt" aria-hidden="true">
+                &gt;
+              </span>
+              <input
+                id="nova-input"
+                ref={inputRef}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="Ask Nova anything — SSRF, Termux, Linux, code…"
+                autoComplete="off"
+                maxLength={2000}
+                className="min-w-0 flex-1 bg-transparent py-3 text-base text-foreground placeholder:text-muted-foreground focus:outline-none sm:text-sm"
+              />
+              <span className="hidden items-center gap-1 font-mono text-[10px] text-muted-foreground/60 sm:flex">
+                <CornerDownLeft className="h-3 w-3" aria-hidden="true" />
+                enter
+              </span>
+            </div>
+            <Button
+              type="submit"
+              size="icon"
+              className="h-11 w-11 shrink-0 rounded-lg"
+              disabled={busy || !input.trim()}
+              aria-label="Send message"
+            >
+              {busy ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Send className="h-4 w-4" aria-hidden="true" />
+              )}
+            </Button>
+          </div>
+          <div className="mt-1.5 flex items-center justify-between px-1">
+            <span className="font-mono text-[10px] text-muted-foreground/50">
+              answers can be wrong — verify commands in a lab
+            </span>
+            {input.length > 1500 && (
+              <span className="font-mono text-[10px] text-muted-foreground">{input.length}/2000</span>
+            )}
+          </div>
         </form>
       </Card>
+
+      <p className="mt-3 text-center text-xs text-muted-foreground">
+        {NOVA.identity} can make mistakes — verify important commands in a lab first. ·{' '}
+        <Link href="/bolt" className="underline hover:text-foreground">
+          Termux tutorials? Open Bolt
+        </Link>
+      </p>
+    </div>
+  );
+}
+
+function MessageBubble({
+  message,
+  busy,
+  onRetry,
+}: {
+  message: Msg;
+  busy: boolean;
+  onRetry: () => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  const isUser = message.role === 'user';
+  const isThinking = !isUser && message.text === '';
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(message.text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      // Clipboard blocked (insecure context or permission denied).
+      setCopied(false);
+    }
+  };
+
+  return (
+    <div className={`flex flex-col gap-1.5 ${isUser ? 'items-end' : 'items-start'}`}>
+      <span className="hc-chat-kicker flex items-center gap-1.5 text-muted-foreground/70">
+        {isUser ? (
+          'you'
+        ) : (
+          <>
+            <Bot className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+            nova
+          </>
+        )}
+      </span>
+
+      <div className="max-w-[92%] sm:max-w-[85%]">
+        <div
+          className={`break-words rounded-lg border px-4 py-3 text-sm leading-relaxed ${
+            isUser
+              ? 'border-primary/35 bg-primary/10 text-foreground'
+              : message.failed
+                ? 'border-destructive/40 bg-destructive/10 text-foreground'
+                : 'border-border border-l-2 border-l-primary/60 bg-card/95'
+          }`}
+        >
+          {isThinking ? (
+            <span className="inline-flex items-center gap-2" aria-label="Nova is typing">
+              <span className="bolt-dot" />
+              <span className="bolt-dot" />
+              <span className="bolt-dot" />
+              <span className="font-mono text-[11px] text-muted-foreground">thinking…</span>
+            </span>
+          ) : (
+            <span dangerouslySetInnerHTML={{ __html: renderText(message.text) }} />
+          )}
+        </div>
+
+        {!isUser && !isThinking && (
+          <div className="mt-1.5 flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => void copy()}
+              className="inline-flex items-center gap-1 rounded px-2 py-1 font-mono text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              aria-label="Copy Nova's answer"
+            >
+              {copied ? (
+                <>
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" /> copied
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" /> copy
+                </>
+              )}
+            </button>
+            {message.failed && (
+              <button
+                type="button"
+                onClick={onRetry}
+                disabled={busy}
+                className="inline-flex items-center gap-1 rounded px-2 py-1 font-mono text-[11px] text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> retry
+              </button>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

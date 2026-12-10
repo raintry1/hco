@@ -1,14 +1,18 @@
-import { Metadata } from 'next';
+import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Shield, Code, Users, BookOpen, ArrowRight, Globe, Lock, Cpu, Bug, Server, Briefcase } from 'lucide-react';
+import { Shield, Code, Users, BookOpen, ArrowRight, Globe } from 'lucide-react';
+import { getCategories } from '@/lib/api';
+import { CategoryIcon } from '@/components/cards/category-icon';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { siteConfig } from '@/lib/site-config';
+import { pageMetadata } from '@/lib/site-config';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: 'About',
-  description: 'Learn about Hackers Colony Official - our mission, values, and the community behind the platform.',
-};
+  description:
+    'Learn about Hackers Colony - our mission, values, and the community behind the platform.',
+  path: '/about',
+});
 
 const values = [
   { icon: Shield, title: 'Security First', description: 'We prioritize security in everything we do, from code to community.' },
@@ -25,7 +29,11 @@ const team = [
   },
 ];
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  // The topics grid is the live taxonomy — the same rows the blog uses, so a
+  // category added in the admin can never be missing (or invented) here.
+  const categories = (await getCategories()) ?? [];
+
   return (
     <div className="min-h-screen">
       {/* Hero */}
@@ -33,21 +41,17 @@ export default function AboutPage() {
         <div className="container-narrow">
           <div className="max-w-3xl mx-auto text-center">
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 text-primary text-sm font-medium mb-6">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" />
-              </span>
-              Community-driven since 2023
+              Cybersecurity &amp; developer community
             </div>
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-balance mb-6">
-              About Hackers Colony Official
+              About Hackers Colony
             </h1>
             <p className="text-lg sm:text-xl text-muted-foreground mb-8 max-w-2xl mx-auto text-balance">
               We&apos;re a global community of developers, security researchers, and cybersecurity enthusiasts 
               dedicated to sharing knowledge, discovering vulnerabilities, and building a more secure digital world.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-              <Link href="/login?register=true">
+              <Link href="/login">
                 <Button size="lg" className="gap-2 w-full sm:w-auto">
                   Join the Community
                   <ArrowRight className="h-4 w-4" />
@@ -77,7 +81,7 @@ export default function AboutPage() {
                 </p>
                 <p>
                   Yet, quality educational content is often scattered, behind paywalls, or outdated. 
-                  Hackers Colony Official exists to change that.
+                  Hackers Colony exists to change that.
                 </p>
                 <p className="font-semibold text-foreground">
                   We believe that security knowledge should be accessible, practical, and community-driven.
@@ -85,9 +89,9 @@ export default function AboutPage() {
               </div>
             </div>
             <div className="relative">
-              <div className="aspect-square rounded-2xl overflow-hidden border bg-gradient-to-br from-purple-500/10 to-purple-500/5">
+              <div className="aspect-square rounded-2xl overflow-hidden border bg-muted/40">
                 <div className="h-full flex items-center justify-center">
-                  <Globe className="h-32 w-32 text-primary/30" />
+                  <Globe className="h-32 w-32 text-primary/30" aria-hidden="true" />
                 </div>
               </div>
             </div>
@@ -130,25 +134,25 @@ export default function AboutPage() {
             </p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              { icon: Shield, name: 'Web Security', color: '#ef4444' },
-              { icon: Globe, name: 'Network Security', color: '#f97316' },
-              { icon: Lock, name: 'Cryptography', color: '#eab308' },
-              { icon: Cpu, name: 'Reverse Engineering', color: '#22c55e' },
-              { icon: Bug, name: 'Malware Analysis', color: '#a855f7' },
-              { icon: Server, name: 'DevOps Security', color: '#06b6d4' },
-              { icon: Code, name: 'Secure Programming', color: '#8b5cf6' },
-              { icon: Briefcase, name: 'Security Careers', color: '#ec4899' },
-            ].map((topic) => (
+            {categories.map((category) => (
               <Link
-                key={topic.name}
-                href="/categories"
-                className="p-6 rounded-xl border hover:border-primary/50 transition-colors group text-center"
+                key={category.id}
+                href={`/categories/${category.slug}`}
+                className="group rounded-xl border p-6 text-center transition-colors hover:border-primary/50"
               >
-                <div className="w-14 h-14 rounded-xl flex items-center justify-center mx-auto mb-4" style={{ backgroundColor: `${topic.color}20` }}>
-                  <topic.icon className="h-7 w-7" style={{ color: topic.color }} />
+                <div
+                  className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl"
+                  style={{ backgroundColor: `${category.color ?? '#10b981'}20` }}
+                >
+                  <CategoryIcon
+                    icon={category.icon}
+                    className="h-7 w-7"
+                    style={{ color: category.color ?? '#10b981' }}
+                  />
                 </div>
-                <h3 className="font-semibold group-hover:text-primary transition-colors">{topic.name}</h3>
+                <h3 className="font-semibold transition-colors group-hover:text-primary">
+                  {category.name}
+                </h3>
               </Link>
             ))}
           </div>
@@ -161,7 +165,7 @@ export default function AboutPage() {
           <div className="text-center max-w-2xl mx-auto mb-16">
             <h2 className="text-3xl sm:text-4xl font-bold mb-4">Core Team</h2>
             <p className="text-muted-foreground text-lg">
-              Meet the people behind Hackers Colony Official.
+              Meet the people behind Hackers Colony.
             </p>
           </div>
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
@@ -187,14 +191,14 @@ export default function AboutPage() {
       {/* CTA */}
       <section className="py-20 lg:py-28">
         <div className="container-narrow">
-          <Card className="bg-gradient-to-r from-purple-500/10 to-purple-500/5 border-primary/20">
+          <Card className="border-primary/20">
             <CardContent className="p-8 lg:p-12 text-center">
               <h2 className="text-3xl lg:text-4xl font-bold mb-4">Ready to Join?</h2>
               <p className="text-muted-foreground text-lg mb-8 max-w-2xl mx-auto">
                 Whether you&apos;re a seasoned researcher or just starting your security journey, 
                 there&apos;s a place for you in our community.
               </p>
-              <Link href="/login?register=true">
+              <Link href="/login">
                 <Button size="lg" className="gap-2">
                   Create Free Account
                   <ArrowRight className="h-4 w-4" />

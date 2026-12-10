@@ -1,4 +1,4 @@
-// Auto-ported from the HCO main-site Bolt video bot (bot.js).
+// Auto-ported from the Hackers Colony main-site Bolt video bot (bot.js).
 // Do not hand-edit replies here — edit bot.js and re-run the port script.
 
 export const BOLT_MENU: string = `🚦 Available Commands:
@@ -45,7 +45,7 @@ export const BOLT_MENU: string = `🚦 Available Commands:
 *🤖 Hacking Videos*
 
 🎁 More Options coming soon 😊
-Thank You Team HCO 🔖`;
+Thank You Team Hackers Colony 🔖`;
 
 export const BOLT_COMMANDS: Record<string, string> = {
   "kali nethunter": '\n𝗜𝗺 𝗕𝗼𝗹𝘁🤖\n𝗜𝗺 𝗿𝗲𝗽𝗹𝘆𝗶𝗻𝗴 𝗼𝗻 𝗯𝗲𝗵𝗮𝗹𝗳 𝗼𝗳 𝗔𝗱𝗺𝗶𝗻𝘀.\n👇👇👇👇👇👇👇👇👇👇👇\n*Click the link below to watch video*\n👇👇👇👇👇👇👇\nClick here: https://youtu.be/JzIn3655Tl8',

@@ -44,10 +44,10 @@ const config: Config = {
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',
         hco: {
-          purple: {
-            DEFAULT: '#a855f7',
-            light: '#c084fc',
-            dark: '#9333ea',
+          green: {
+            DEFAULT: '#10b981',
+            light: '#34d399',
+            dark: '#059669',
           },
           charcoal: {
             DEFAULT: '#18181b',

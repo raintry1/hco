@@ -1,78 +1,231 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { User } from '@supabase/supabase-js';
-import { MessageCircle, Trash2, Loader2 } from 'lucide-react';
+import {
+  Check,
+  CornerDownRight,
+  Loader2,
+  MessageCircle,
+  Pencil,
+  ShieldCheck,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { UserAvatar } from '@/components/ui/user-avatar';
 import { createClient } from '@/lib/supabase/client';
-import { getInitials, formatDate } from '@/lib/utils';
+import { formatDate } from '@/lib/utils';
+import {
+  COMMENT_FIELDS,
+  COMMENT_MAX_LENGTH,
+  buildThreads,
+  isEdited,
+  renderCommentHtml,
+  type CommentRecord,
+} from '@/lib/comments';
 
-interface CommentRow {
-  id: string;
-  post_slug: string;
-  user_id: string;
-  author_name: string;
-  author_avatar: string | null;
-  body: string;
-  created_at: string;
+const TEXTAREA_CLASS =
+  'w-full resize-y rounded-md border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary';
+
+/**
+ * One comment row. Module scope on purpose: a component declared inside
+ * CommentsSection would be re-created on every render, remounting the edit
+ * textarea and dropping the caret while the author types.
+ */
+function CommentCard({
+  comment,
+  isReply = false,
+  canEdit,
+  canDelete,
+  canReply,
+  editing,
+  editBody,
+  onEditBodyChange,
+  onStartEdit,
+  onCancelEdit,
+  onSaveEdit,
+  onToggleReply,
+  onDelete,
+  busy,
+}: {
+  comment: CommentRecord;
+  isReply?: boolean;
+  canEdit: boolean;
+  canDelete: boolean;
+  canReply: boolean;
+  editing: boolean;
+  editBody: string;
+  onEditBodyChange: (value: string) => void;
+  onStartEdit: () => void;
+  onCancelEdit: () => void;
+  onSaveEdit: () => void;
+  onToggleReply: () => void;
+  onDelete: () => void;
+  busy: boolean;
+}) {
+  return (
+    <Card className={isReply ? 'border-l-2 border-l-primary/40' : undefined}>
+      <CardContent className={isReply ? 'p-4' : 'p-5'}>
+        <div className="mb-3 flex items-center gap-3">
+          <UserAvatar
+            src={comment.author_avatar}
+            name={comment.author_name}
+            seed={comment.author_name}
+            className="h-9 w-9"
+          />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="truncate text-sm font-semibold">
+                {comment.author_name || 'Hackers Colony Member'}
+              </span>
+              {/* Real role from the author's profile row — not a label. */}
+              {comment.author_role === 'admin' && (
+                <Badge variant="secondary" className="gap-1 text-xs">
+                  <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                  Admin
+                </Badge>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {formatDate(comment.created_at)}
+              {isEdited(comment) && <span className="ml-2 italic">edited</span>}
+            </p>
+          </div>
+
+          {!editing && (
+            <div className="flex shrink-0 items-center gap-1">
+              {canReply && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="gap-1.5 text-muted-foreground"
+                  onClick={onToggleReply}
+                  aria-label="Reply to this comment"
+                >
+                  <CornerDownRight className="h-4 w-4" aria-hidden="true" />
+                  <span className="hidden sm:inline">Reply</span>
+                </Button>
+              )}
+              {canEdit && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={onStartEdit}
+                  aria-label="Edit your comment"
+                  className="text-muted-foreground"
+                >
+                  <Pencil className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              )}
+              {canDelete && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={onDelete}
+                  disabled={busy}
+                  aria-label={
+                    canEdit ? 'Delete your comment' : 'Delete this comment as an admin'
+                  }
+                  className="text-muted-foreground hover:text-destructive"
+                >
+                  {busy ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {editing ? (
+          <div>
+            <label htmlFor={`edit-${comment.id}`} className="sr-only">
+              Edit your comment
+            </label>
+            <textarea
+              id={`edit-${comment.id}`}
+              value={editBody}
+              onChange={(event) => onEditBodyChange(event.target.value.slice(0, COMMENT_MAX_LENGTH))}
+              rows={3}
+              maxLength={COMMENT_MAX_LENGTH}
+              className={`min-h-[88px] ${TEXTAREA_CLASS}`}
+            />
+            <div className="mt-2 flex items-center gap-2">
+              <Button size="sm" className="gap-1.5" onClick={onSaveEdit} disabled={busy || !editBody.trim()}>
+                {busy ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                )}
+                Save
+              </Button>
+              <Button size="sm" variant="ghost" className="gap-1.5" onClick={onCancelEdit}>
+                <X className="h-4 w-4" aria-hidden="true" />
+                Cancel
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <p
+            className="whitespace-pre-wrap break-words text-sm leading-relaxed"
+            dangerouslySetInnerHTML={{ __html: renderCommentHtml(comment.body) }}
+          />
+        )}
+      </CardContent>
+    </Card>
+  );
 }
 
-const MAX_LENGTH = 2000;
-
-function displayName(user: User): string {
-  const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
-  for (const key of ['full_name', 'name', 'display_name']) {
-    const v = meta[key];
-    if (typeof v === 'string' && v.trim()) return v.trim();
-  }
-  return user.email ?? 'HCO Member';
-}
-
-function avatarUrl(user: User): string | null {
-  const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
-  for (const key of ['avatar_url', 'picture']) {
-    const v = meta[key];
-    if (typeof v === 'string' && v.trim()) return v.trim();
-  }
-  return null;
-}
-
+/**
+ * Blog comments.
+ *
+ * Reads come from the `comments_public` view — comments joined to the author's
+ * real profile (including role). Every write goes through this site's own
+ * routes (/api/comments…), which sanitize the body to plain text, rate limit
+ * per user and, for an admin reply, notify the person being answered. Nothing
+ * is seeded: with no comments the section says so.
+ */
 export function CommentsSection({ postSlug }: { postSlug: string }) {
   const [user, setUser] = useState<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
-  const [comments, setComments] = useState<CommentRow[]>([]);
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  const [comments, setComments] = useState<CommentRecord[]>([]);
   const [loading, setLoading] = useState(true);
-  const [tableMissing, setTableMissing] = useState(false);
   const [loadError, setLoadError] = useState('');
+
   const [body, setBody] = useState('');
   const [posting, setPosting] = useState(false);
-  const [postError, setPostError] = useState('');
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [error, setError] = useState('');
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editBody, setEditBody] = useState('');
+  const [replyingTo, setReplyingTo] = useState<string | null>(null);
+  const [replyBody, setReplyBody] = useState('');
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const loadComments = useCallback(async () => {
     setLoading(true);
     setLoadError('');
     try {
       const supabase = createClient();
-      const { data, error } = await supabase
-        .from('comments')
-        .select('id, post_slug, user_id, author_name, author_avatar, body, created_at')
+      const { data, error: loadFailure } = await supabase
+        .from('comments_public')
+        .select(COMMENT_FIELDS)
         .eq('post_slug', postSlug)
         .order('created_at', { ascending: true });
 
-      if (error) {
-        // 42P01 = table does not exist (migration not applied yet).
-        if (error.code === '42P01') {
-          setTableMissing(true);
-        } else {
-          setLoadError('Could not load comments. Please refresh the page.');
-        }
+      if (loadFailure) {
+        setLoadError('Could not load comments. Please refresh the page.');
         return;
       }
-      setComments((data ?? []) as CommentRow[]);
+      setComments((data ?? []) as CommentRecord[]);
     } catch {
       setLoadError('Comments are unavailable right now. Please try again later.');
     } finally {
@@ -110,145 +263,289 @@ export function CommentsSection({ postSlug }: { postSlug: string }) {
     }
   }, []);
 
+  // Admin flag from the server. The database rejects a reply from anyone else
+  // even if this were flipped in the browser.
+  useEffect(() => {
+    if (!user) {
+      setIsAdmin(false);
+      return;
+    }
+    let cancelled = false;
+    fetch('/api/me', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: unknown) => {
+        if (!cancelled) setIsAdmin(Boolean((data as { isAdmin?: boolean } | null)?.isAdmin));
+      })
+      .catch(() => {
+        if (!cancelled) setIsAdmin(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
   useEffect(() => {
     void loadComments();
   }, [loadComments]);
+
+  const threads = useMemo(() => buildThreads(comments), [comments]);
+  const total = comments.length;
+
+  /** Creates a top-level comment, or an admin reply when parentId is set. */
+  const submit = async (text: string, parentId: string | null): Promise<boolean> => {
+    const res = await fetch('/api/comments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ postSlug, body: text, parentId }),
+    });
+    const json = (await res.json().catch(() => null)) as
+      | { comment?: CommentRecord | null; error?: string }
+      | null;
+
+    if (!res.ok) {
+      setError(json?.error ?? 'Could not post your comment. Please try again.');
+      return false;
+    }
+    const created = json?.comment ?? null;
+    if (created) setComments((prev) => [...prev, created]);
+    return true;
+  };
 
   const handlePost = async () => {
     const text = body.trim();
     if (!text || !user || posting) return;
     setPosting(true);
-    setPostError('');
+    setError('');
     try {
-      const supabase = createClient();
-      const { data, error } = await supabase
-        .from('comments')
-        .insert({
-          post_slug: postSlug,
-          user_id: user.id,
-          author_name: displayName(user),
-          author_avatar: avatarUrl(user),
-          body: text.slice(0, MAX_LENGTH),
-        })
-        .select('id, post_slug, user_id, author_name, author_avatar, body, created_at')
-        .single();
-
-      if (error || !data) {
-        setPostError(error?.message ?? 'Could not post your comment. Please try again.');
-        return;
-      }
-      setComments((prev) => [...prev, data as CommentRow]);
-      setBody('');
+      if (await submit(text, null)) setBody('');
     } catch {
-      setPostError('Could not post your comment. Please try again.');
+      setError('Could not post your comment. Please try again.');
     } finally {
       setPosting(false);
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (deletingId) return;
-    setDeletingId(id);
+  const handleReply = async (parentId: string) => {
+    const text = replyBody.trim();
+    if (!text || busyId) return;
+    setBusyId(parentId);
+    setError('');
     try {
-      const supabase = createClient();
-      const { error } = await supabase.from('comments').delete().eq('id', id);
-      if (error) return;
-      setComments((prev) => prev.filter((c) => c.id !== id));
+      if (await submit(text, parentId)) {
+        setReplyBody('');
+        setReplyingTo(null);
+      }
+    } catch {
+      setError('Could not post your reply. Please try again.');
     } finally {
-      setDeletingId(null);
+      setBusyId(null);
+    }
+  };
+
+  const handleEdit = async (id: string) => {
+    const text = editBody.trim();
+    if (!text || busyId) return;
+    setBusyId(id);
+    setError('');
+    try {
+      const res = await fetch(`/api/comments/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ body: text }),
+      });
+      const json = (await res.json().catch(() => null)) as
+        | { comment?: CommentRecord | null; error?: string }
+        | null;
+      if (!res.ok) {
+        setError(json?.error ?? 'Could not update your comment.');
+        return;
+      }
+      const updated = json?.comment ?? null;
+      if (updated) setComments((prev) => prev.map((c) => (c.id === id ? updated : c)));
+      setEditingId(null);
+      setEditBody('');
+    } catch {
+      setError('Could not update your comment.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (busyId) return;
+    setBusyId(id);
+    setError('');
+    try {
+      const res = await fetch(`/api/comments/${id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const json = (await res.json().catch(() => null)) as { error?: string } | null;
+        setError(json?.error ?? 'Could not delete the comment.');
+        return;
+      }
+      // Replies cascade in the database — mirror that in the local list.
+      setComments((prev) => prev.filter((c) => c.id !== id && c.parent_id !== id));
+    } catch {
+      setError('Could not delete the comment.');
+    } finally {
+      setBusyId(null);
     }
   };
 
   return (
-    <section className="mt-16" aria-labelledby="comments-heading">
-      <h2 id="comments-heading" className="text-2xl font-bold mb-6">
-        Comments{comments.length > 0 ? ` (${comments.length})` : ''}
+    <section className="mt-16" id="comments" aria-labelledby="comments-heading">
+      <h2 id="comments-heading" className="mb-6 text-2xl font-bold">
+        Comments{total > 0 ? ` (${total})` : ''}
       </h2>
 
       {loading ? (
         <Card>
-          <CardContent className="p-8 flex items-center justify-center gap-2 text-muted-foreground">
+          <CardContent className="flex items-center justify-center gap-2 p-8 text-muted-foreground">
             <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
             Loading comments…
-          </CardContent>
-        </Card>
-      ) : tableMissing ? (
-        <Card>
-          <CardContent className="p-8 text-center">
-            <MessageCircle className="h-12 w-12 mx-auto text-muted-foreground/50 mb-4" aria-hidden="true" />
-            <h3 className="text-lg font-semibold mb-2">Comments launching soon</h3>
-            <p className="text-muted-foreground">
-              We&apos;re finishing the setup on our side. Check back shortly!
-            </p>
           </CardContent>
         </Card>
       ) : (
         <div className="space-y-4">
           {loadError && (
-            <p role="alert" className="text-sm text-destructive">{loadError}</p>
+            <p role="alert" className="text-sm text-destructive">
+              {loadError}
+            </p>
           )}
 
-          {comments.length === 0 ? (
+          {threads.length === 0 ? (
             <Card>
               <CardContent className="p-8 text-center">
-                <MessageCircle className="h-12 w-12 mx-auto text-muted-foreground/50 mb-4" aria-hidden="true" />
-                <h3 className="text-lg font-semibold mb-2">No comments yet</h3>
-                <p className="text-muted-foreground">Be the first to share your thoughts!</p>
+                <MessageCircle
+                  className="mx-auto mb-4 h-12 w-12 text-muted-foreground/50"
+                  aria-hidden="true"
+                />
+                <h3 className="mb-2 text-lg font-semibold">No comments yet</h3>
+                <p className="text-muted-foreground">
+                  Be the first to share your thoughts on this article.
+                </p>
               </CardContent>
             </Card>
           ) : (
-            comments.map((comment) => (
-              <Card key={comment.id}>
-                <CardContent className="p-5">
-                  <div className="flex items-center gap-3 mb-3">
-                    <Avatar className="h-9 w-9">
-                      {comment.author_avatar ? (
-                        <AvatarImage src={comment.author_avatar} alt="" />
-                      ) : (
-                        <AvatarFallback>{getInitials(comment.author_name || 'H')}</AvatarFallback>
-                      )}
-                    </Avatar>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-semibold text-sm truncate">
-                        {comment.author_name || 'HCO Member'}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {formatDate(comment.created_at)}
-                      </p>
-                    </div>
-                    {user && user.id === comment.user_id && (
+            threads.map((thread) => (
+              <div key={thread.id} className="space-y-3">
+                <CommentCard
+                  comment={thread}
+                  canEdit={Boolean(user && user.id === thread.user_id)}
+                  canDelete={Boolean(user && (user.id === thread.user_id || isAdmin))}
+                  canReply={isAdmin}
+                  editing={editingId === thread.id}
+                  editBody={editBody}
+                  onEditBodyChange={setEditBody}
+                  onStartEdit={() => {
+                    setEditingId(thread.id);
+                    setEditBody(thread.body);
+                    setError('');
+                  }}
+                  onCancelEdit={() => {
+                    setEditingId(null);
+                    setEditBody('');
+                  }}
+                  onSaveEdit={() => void handleEdit(thread.id)}
+                  onToggleReply={() => {
+                    setReplyingTo(replyingTo === thread.id ? null : thread.id);
+                    setReplyBody('');
+                    setError('');
+                  }}
+                  onDelete={() => void handleDelete(thread.id)}
+                  busy={busyId === thread.id}
+                />
+
+                {thread.replies.length > 0 && (
+                  <ul className="ml-4 space-y-3 border-l border-border pl-4 sm:ml-6" role="list">
+                    {thread.replies.map((reply) => (
+                      <li key={reply.id}>
+                        <CommentCard
+                          comment={reply}
+                          isReply
+                          canEdit={Boolean(user && user.id === reply.user_id)}
+                          canDelete={Boolean(user && (user.id === reply.user_id || isAdmin))}
+                          canReply={false}
+                          editing={editingId === reply.id}
+                          editBody={editBody}
+                          onEditBodyChange={setEditBody}
+                          onStartEdit={() => {
+                            setEditingId(reply.id);
+                            setEditBody(reply.body);
+                            setError('');
+                          }}
+                          onCancelEdit={() => {
+                            setEditingId(null);
+                            setEditBody('');
+                          }}
+                          onSaveEdit={() => void handleEdit(reply.id)}
+                          onToggleReply={() => undefined}
+                          onDelete={() => void handleDelete(reply.id)}
+                          busy={busyId === reply.id}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {isAdmin && replyingTo === thread.id && (
+                  <div className="ml-4 sm:ml-6">
+                    <label htmlFor={`reply-${thread.id}`} className="sr-only">
+                      Reply as admin
+                    </label>
+                    <textarea
+                      id={`reply-${thread.id}`}
+                      value={replyBody}
+                      onChange={(e) => setReplyBody(e.target.value.slice(0, COMMENT_MAX_LENGTH))}
+                      rows={2}
+                      maxLength={COMMENT_MAX_LENGTH}
+                      placeholder="Reply as admin…"
+                      className={`min-h-[72px] ${TEXTAREA_CLASS}`}
+                    />
+                    <div className="mt-2 flex items-center gap-2">
                       <Button
-                        variant="ghost"
                         size="sm"
-                        onClick={() => void handleDelete(comment.id)}
-                        disabled={deletingId === comment.id}
-                        aria-label="Delete your comment"
-                        className="text-muted-foreground hover:text-destructive"
+                        className="gap-1.5"
+                        onClick={() => void handleReply(thread.id)}
+                        disabled={busyId === thread.id || !replyBody.trim()}
                       >
-                        {deletingId === comment.id ? (
+                        {busyId === thread.id ? (
                           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                         ) : (
-                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          <CornerDownRight className="h-4 w-4" aria-hidden="true" />
                         )}
+                        Post reply
                       </Button>
-                    )}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          setReplyingTo(null);
+                          setReplyBody('');
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
                   </div>
-                  <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">
-                    {comment.body}
-                  </p>
-                </CardContent>
-              </Card>
+                )}
+              </div>
             ))
+          )}
+
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
           )}
 
           {/* Composer */}
           {authChecked && !user ? (
             <Card>
               <CardContent className="p-6 text-center">
-                <p className="text-muted-foreground mb-4">
+                <p className="mb-4 text-muted-foreground">
                   Join the discussion — sign in to post a comment.
                 </p>
-                <Link href="/login">
+                <Link href={`/login?next=${encodeURIComponent(`/blog/${postSlug}`)}`}>
                   <Button>Sign in to comment</Button>
                 </Link>
               </CardContent>
@@ -257,27 +554,26 @@ export function CommentsSection({ postSlug }: { postSlug: string }) {
             authChecked && (
               <Card>
                 <CardContent className="p-5">
-                  <label htmlFor="comment-body" className="sr-only">Write a comment</label>
+                  <label htmlFor="comment-body" className="sr-only">
+                    Write a comment
+                  </label>
                   <textarea
                     id="comment-body"
                     value={body}
-                    onChange={(e) => setBody(e.target.value.slice(0, MAX_LENGTH))}
-                    placeholder={`Comment as ${user ? displayName(user) : '…'}`}
+                    onChange={(e) => setBody(e.target.value.slice(0, COMMENT_MAX_LENGTH))}
+                    placeholder="Share your thoughts — plain text, links welcome."
                     rows={3}
-                    maxLength={MAX_LENGTH}
-                    className="w-full px-4 py-3 rounded-md border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary resize-y min-h-[88px]"
+                    maxLength={COMMENT_MAX_LENGTH}
+                    className={`min-h-[88px] ${TEXTAREA_CLASS}`}
                   />
-                  <div className="flex items-center justify-between mt-3">
-                    <span className="text-xs text-muted-foreground">
-                      {body.length}/{MAX_LENGTH}
+                  <div className="mt-3 flex items-center justify-between gap-3">
+                    <span className="text-xs tabular-nums text-muted-foreground">
+                      {body.length}/{COMMENT_MAX_LENGTH}
                     </span>
-                    {postError && (
-                      <p role="alert" className="text-xs text-destructive flex-1 mx-3">{postError}</p>
-                    )}
                     <Button onClick={() => void handlePost()} disabled={!body.trim() || posting}>
                       {posting ? (
                         <>
-                          <Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden="true" />
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
                           Posting…
                         </>
                       ) : (

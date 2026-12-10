@@ -9,7 +9,7 @@ import { getPosts } from '@/lib/api';
 // This route performs the fetch server-side through the shared content
 // gateway (lib/api) and serves the already-mapped posts over the site's own
 // origin. There is deliberately no second data source or mapping layer — the
-// gateway remains the single place that decides mock vs. live.
+// gateway (lib/api) is the single place that fetches and maps content.
 //
 // Dynamic: the search page must reflect newly published posts on load rather
 // than a build-time snapshot.

@@ -1,14 +1,14 @@
-import { Metadata } from 'next';
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { ChevronLeft, Filter, Grid, List } from 'lucide-react';
+import { ArrowRight, ChevronLeft } from 'lucide-react';
+import { CategoryIcon } from '@/components/cards/category-icon';
 import { getPostsByCategory, getCategories } from '@/lib/api';
 import { CategorySortSelect } from './category-sort-select';
 import { BlogCard } from '@/components/cards/blog-card';
 import { CategoryCard } from '@/components/cards/category-card';
-import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { siteConfig } from '@/lib/site-config';
+import { pageMetadata } from '@/lib/site-config';
 
 interface CategoryPageProps {
   params: Promise<{ slug: string }>;
@@ -36,18 +36,23 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
   const category = categories.find(c => c.slug === slug);
 
   if (!category) {
-    return { title: 'Category Not Found' };
+    return {
+      title: 'Category Not Found',
+      robots: { index: false, follow: false },
+    };
   }
 
-  return {
+  // A category with no published posts is a thin/soft-404 page: it stays
+  // reachable (and linked from /categories) but must not be indexed.
+  const posts = await getPostsByCategory(category.slug);
+
+  return pageMetadata({
     title: category.name,
     description: category.description || `Browse all articles in ${category.name}`,
-    openGraph: {
-      title: `${category.name} | ${siteConfig.name}`,
-      description: category.description || `Browse all articles in ${category.name}`,
-      type: 'website',
-    },
-  };}
+    path: `/categories/${category.slug}`,
+    robots: posts.length === 0 ? { index: false, follow: true } : undefined,
+  });
+}
 
 export default async function CategoryPage({ params, searchParams }: CategoryPageProps) {
   const { slug } = await params;
@@ -94,9 +99,15 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
       break;
   }
 
-  const pageNum = parseInt(page, 10);
+  // Clamp the page to a real page instead of rendering an empty grid for
+  // ?page=abc / ?page=0 / ?page=999. A bad value falls back to page 1; a page
+  // past the end renders the last real page (never a soft-404).
   const pageSize = 12;
-  const totalPages = Math.ceil(posts.length / pageSize);
+  const totalPages = Math.max(1, Math.ceil(posts.length / pageSize));
+  const requestedPage = Number.parseInt(page, 10);
+  const pageNum = Number.isFinite(requestedPage)
+    ? Math.min(Math.max(requestedPage, 1), totalPages)
+    : 1;
   const paginatedPosts = posts.slice((pageNum - 1) * pageSize, pageNum * pageSize);
 
   return (
@@ -112,18 +123,8 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
             <div
               className="w-14 h-14 rounded-xl flex items-center justify-center"
               style={{ backgroundColor: `${category.color}20` }}
-              aria-hidden="true"
             >
-              <span className="text-3xl" style={{ color: category.color }}>
-                {category.icon === 'shield' && '🛡️'}
-                {category.icon === 'globe' && '🌐'}
-                {category.icon === 'lock' && '🔒'}
-                {category.icon === 'cpu' && '⚙️'}
-                {category.icon === 'bug' && '🐛'}
-                {category.icon === 'server' && '🖥️'}
-                {category.icon === 'code' && '💻'}
-                {category.icon === 'briefcase' && '💼'}
-              </span>
+              <CategoryIcon icon={category.icon} className="h-7 w-7" style={{ color: category.color }} />
             </div>
             <div>
               <h1 className="text-3xl sm:text-4xl font-bold">{category.name}</h1>
@@ -134,30 +135,16 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
             <Badge variant="secondary" className="gap-1">
               {posts.length} {posts.length === 1 ? 'article' : 'articles'}
             </Badge>
-            {category.postCount && category.postCount !== posts.length && (
-              <Badge variant="outline" className="text-xs">
-                {category.postCount} total
-              </Badge>
-            )}
           </div>
         </div>
       </header>
 
       {/* Posts Grid */}
-      <div className="container-narrow py-12">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-8">
-          <div className="flex items-center gap-2">
-            <label htmlFor="sort" className="sr-only">Sort posts</label>
-            <CategorySortSelect sort={sort} />
-          </div>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="icon" aria-label="Grid view">
-              <Grid className="h-4 w-4" />
-            </Button>
-            <Button variant="outline" size="icon" aria-label="List view">
-              <List className="h-4 w-4" />
-            </Button>
-          </div>
+      <div className="container-narrow py-12">        <div className="mb-8 flex items-center gap-2">
+          <label htmlFor="sort" className="sr-only">
+            Sort posts
+          </label>
+          <CategorySortSelect sort={sort} />
         </div>
 
         {paginatedPosts.length > 0 ? (
@@ -233,8 +220,12 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
               ))}
           </div>
           <div className="mt-6 text-center">
-            <Link href="/categories" className="text-primary hover:underline font-medium">
-              View all categories →
+            <Link
+              href="/categories"
+              className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+            >
+              View all categories
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
         </section>

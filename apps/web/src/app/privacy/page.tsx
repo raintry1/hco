@@ -1,10 +1,11 @@
-import { Metadata } from 'next';
-import { siteConfig } from '@/lib/site-config';
+import type { Metadata } from 'next';
+import { siteConfig, pageMetadata } from '@/lib/site-config';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: 'Privacy Policy',
-  description: 'How Hackers Colony Official collects, uses, and protects your data.',
-};
+  description: 'How Hackers Colony collects, uses, and protects your data.',
+  path: '/privacy',
+});
 
 const sections = [
   {
@@ -13,7 +14,7 @@ const sections = [
   },
   {
     heading: 'How we use it',
-    body: 'Your data is used to operate your account, display your comments and profile, and send the newsletter you subscribe to. We never sell your personal data to third parties.',
+    body: 'Your data is used to operate your account and to display your comments and profile. We never sell your personal data to third parties.',
   },
   {
     heading: 'Authentication & storage',

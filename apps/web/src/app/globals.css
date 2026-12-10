@@ -10,8 +10,8 @@
     --card-foreground: 0 0% 98%;
     --popover: 0 0% 6%;
     --popover-foreground: 0 0% 98%;
-    --primary: 271 91% 65%;
-    --primary-foreground: 0 0% 100%;
+    --primary: 152 76% 45%;
+    --primary-foreground: 152 90% 6%;
     --secondary: 0 0% 12%;
     --secondary-foreground: 0 0% 98%;
     --muted: 0 0% 12%;
@@ -22,7 +22,7 @@
     --destructive-foreground: 0 0% 98%;
     --border: 0 0% 18%;
     --input: 0 0% 18%;
-    --ring: 271 91% 65%;
+    --ring: 152 76% 45%;
     --radius: 0.75rem;
   }
 
@@ -33,8 +33,8 @@
     --card-foreground: 0 0% 98%;
     --popover: 0 0% 6%;
     --popover-foreground: 0 0% 98%;
-    --primary: 271 91% 65%;
-    --primary-foreground: 0 0% 100%;
+    --primary: 152 76% 45%;
+    --primary-foreground: 152 90% 6%;
     --secondary: 0 0% 12%;
     --secondary-foreground: 0 0% 98%;
     --muted: 0 0% 12%;
@@ -45,7 +45,7 @@
     --destructive-foreground: 0 0% 98%;
     --border: 0 0% 18%;
     --input: 0 0% 18%;
-    --ring: 271 91% 65%;
+    --ring: 152 76% 45%;
   }
 }
 
@@ -68,5 +68,342 @@
 @layer components {
   .container-narrow {
     @apply mx-auto max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+
+  /* ---- Animated hero terminal ----------------------------------------- */
+  .hc-terminal {
+    background-image: radial-gradient(
+      120% 120% at 50% 0%,
+      hsl(152 76% 45% / 0.1) 0%,
+      transparent 60%
+    );
+  }
+
+  /* Scanlines over the screen area. */
+  .hc-screen::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.04) 0px,
+      rgba(255, 255, 255, 0.04) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    animation: hc-scan 6s linear infinite;
+  }
+
+  /* Slow CRT sheen drifting across the screen. */
+  .hc-screen::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      100deg,
+      transparent 40%,
+      rgba(52, 211, 153, 0.06) 50%,
+      transparent 60%
+    );
+    background-size: 220% 100%;
+    animation: hc-sheen 7.5s ease-in-out infinite;
+  }
+
+  .hc-caret {
+    display: inline-block;
+    width: 0.5rem;
+    height: 1rem;
+    margin-left: 0.15rem;
+    vertical-align: -2px;
+    background-color: currentColor;
+    animation: hc-blink 1.06s steps(1, end) infinite;
+  }
+
+  .hc-glow-green {
+    text-shadow: 0 0 6px rgba(52, 211, 153, 0.45);
+  }
+
+  .hc-glow-cyan {
+    text-shadow: 0 0 6px rgba(103, 232, 249, 0.35);
+  }
+
+  .hc-glow-amber {
+    text-shadow: 0 0 7px rgba(252, 211, 77, 0.35);
+  }
+
+  /* ---- Bolt video bot chat -------------------------------------------- */
+  .bolt-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--border)) transparent;
+  }
+  .bolt-scroll::-webkit-scrollbar {
+    width: 6px;
+  }
+  .bolt-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .bolt-scroll::-webkit-scrollbar-thumb {
+    background: hsl(var(--border));
+    border-radius: 8px;
+  }
+  .bolt-scroll::-webkit-scrollbar-thumb:hover {
+    background: hsl(0 0% 28%);
+  }
+
+  /* Quick-command row scrolls sideways with no visible scrollbar. */
+  .bolt-chips {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .bolt-chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .bolt-chip {
+    transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+  }
+  .bolt-chip:hover {
+    border-color: hsl(var(--primary) / 0.5);
+    background-color: hsl(var(--primary) / 0.08);
+    color: #34d399;
+  }
+
+  .bolt-msg {
+    animation: bolt-msg-in 0.25s ease forwards;
+  }
+
+  .bolt-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: #34d399;
+    animation: bolt-bounce 1.2s infinite ease-in-out;
+  }
+  .bolt-dot:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  .bolt-dot:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+
+  /* "Do you mean …" strip over a fuzzy match. */
+  .bolt-didyou {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+    border-bottom: 1px dashed hsl(var(--primary) / 0.3);
+  }
+
+  .bolt-bubble a {
+    color: #34d399;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    word-break: break-all;
+  }
+  .bolt-bubble a:hover {
+    color: hsl(var(--primary));
+  }
+
+  /* ---- Shared chat chrome (Nova + Bolt) ------------------------------- */
+  /* Faint blueprint grid under a chat surface, faded out at the edges so it
+     reads as texture rather than a table. */
+  .hc-chat-grid {
+    background-image:
+      linear-gradient(to right, hsl(var(--border) / 0.4) 1px, transparent 1px),
+      linear-gradient(to bottom, hsl(var(--border) / 0.4) 1px, transparent 1px);
+    background-size: 36px 36px;
+    -webkit-mask-image: radial-gradient(ellipse at 50% 0%, black 20%, transparent 78%);
+    mask-image: radial-gradient(ellipse at 50% 0%, black 20%, transparent 78%);
+    opacity: 0.45;
+  }
+
+  /* Mono meta labels: "NOVA // ASSISTANT", "BOLT // TUTORIAL BOT". */
+  .hc-chat-kicker {
+    font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    line-height: 1.2;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+  }
+
+  /* Terminal-style command prefix inside the composers. */
+  .hc-prompt {
+    font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 14px;
+    line-height: 1;
+    color: #34d399;
+    user-select: none;
+  }
+
+  /* ---- 404 ----------------------------------------------------------- */
+  .hc-404-grid {
+    background-image:
+      linear-gradient(to right, hsl(var(--border) / 0.55) 1px, transparent 1px),
+      linear-gradient(to bottom, hsl(var(--border) / 0.55) 1px, transparent 1px);
+    background-size: 46px 46px;
+    -webkit-mask-image: radial-gradient(ellipse at 50% 42%, black 18%, transparent 72%);
+    mask-image: radial-gradient(ellipse at 50% 42%, black 18%, transparent 72%);
+    opacity: 0.55;
+  }
+
+  .hc-404-glow {
+    background:
+      radial-gradient(48% 46% at 50% 38%, hsl(var(--primary) / 0.16), transparent 72%),
+      radial-gradient(30% 26% at 78% 70%, rgba(56, 189, 248, 0.08), transparent 70%);
+  }
+
+  /* Layered chromatic-aberration glitch. The two pseudo elements repeat the
+     text via data-text and drift a couple of pixels on a long, irregular
+     loop — enough to catch the eye without making the headline unreadable. */
+  .hc-glitch {
+    position: relative;
+    display: inline-block;
+    color: hsl(var(--foreground));
+    text-shadow: 0 0 42px hsl(var(--primary) / 0.35);
+  }
+
+  .hc-glitch::before,
+  .hc-glitch::after {
+    content: attr(data-text);
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .hc-glitch::before {
+    color: #34d399;
+    transform: translateX(-3px);
+    clip-path: inset(12% 0 58% 0);
+    animation: hc-glitch-a 4.5s steps(1, end) infinite;
+  }
+
+  .hc-glitch::after {
+    color: #38bdf8;
+    transform: translateX(3px);
+    clip-path: inset(62% 0 8% 0);
+    animation: hc-glitch-b 5.2s steps(1, end) infinite;
+  }
+}
+
+@keyframes bolt-msg-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes bolt-bounce {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  30% {
+    transform: translateY(-5px);
+    opacity: 1;
+  }
+}
+
+@keyframes hc-scan {
+  from {
+    background-position-y: 0;
+  }
+  to {
+    background-position-y: 3px;
+  }
+}
+
+@keyframes hc-sheen {
+  0% {
+    background-position: 140% 0;
+  }
+  100% {
+    background-position: -40% 0;
+  }
+}
+
+@keyframes hc-glitch-a {
+  0%,
+  86%,
+  100% {
+    opacity: 0;
+  }
+  87% {
+    opacity: 0.9;
+    transform: translate(-4px, 1px);
+  }
+  89% {
+    opacity: 0.4;
+    transform: translate(2px, -1px);
+  }
+  91% {
+    opacity: 0.9;
+    transform: translate(-2px, 2px);
+  }
+  93% {
+    opacity: 0;
+  }
+}
+
+@keyframes hc-glitch-b {
+  0%,
+  78%,
+  100% {
+    opacity: 0;
+  }
+  79% {
+    opacity: 0.8;
+    transform: translate(4px, -2px);
+  }
+  81% {
+    opacity: 0.3;
+    transform: translate(-3px, 1px);
+  }
+  84% {
+    opacity: 0.7;
+    transform: translate(1px, 2px);
+  }
+  86% {
+    opacity: 0;
+  }
+}
+
+@keyframes hc-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hc-screen::before,
+  .hc-screen::after,
+  .hc-caret,
+  .bolt-msg,
+  .bolt-dot {
+    animation: none;
+  }
+  .hc-caret,
+  .bolt-dot {
+    opacity: 1;
+  }
+  .hc-glitch::before,
+  .hc-glitch::after {
+    animation: none;
+    opacity: 0;
   }
 }

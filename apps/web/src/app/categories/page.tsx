@@ -1,17 +1,13 @@
 import type { Metadata } from 'next';
 import { getCategories } from '@/lib/api';
 import { CategoryCard } from '@/components/cards/category-card';
-import { siteConfig } from '@/lib/site-config';
+import { siteConfig, pageMetadata } from '@/lib/site-config';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: 'Categories',
   description: `Browse every article category on ${siteConfig.name} — web security, cryptography, reverse engineering, malware analysis, and more.`,
-  openGraph: {
-    title: `Categories | ${siteConfig.name}`,
-    description: 'Browse every article category — web security, cryptography, reverse engineering, malware analysis, and more.',
-    type: 'website',
-  },
-};
+  path: '/categories',
+});
 
 export default async function CategoriesPage() {
   const categories = await getCategories();
@@ -39,7 +35,7 @@ export default async function CategoriesPage() {
         <div className="container-narrow py-12 lg:py-16 text-center">
           <h1 className="text-3xl sm:text-4xl font-bold">Browse Categories</h1>
           <p className="text-muted-foreground mt-2 max-w-2xl mx-auto">
-            Explore every topic the HCO community writes about — from web
+            Explore every topic the Hackers Colony community writes about — from web
             security and cryptography to careers in cybersecurity.
           </p>
         </div>

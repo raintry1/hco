@@ -1,34 +1,24 @@
-import type { Category, Tag, PostWithRelations } from '@hco/shared';
+import type {
+  Category,
+  Tag,
+  PostWithRelations,
+  PostContentFormat,
+} from '@hco/shared';
 import { slugify } from '@/lib/utils';
-import {
-  categories as mockCategories,
-  tags as mockTags,
-  posts as mockPosts,
-} from '@/data/mock-data';
 
 /**
- * Single content-fetching gateway for HCO pages.
+ * Single content-fetching gateway for Hackers Colony pages.
  *
- * Every content page imports from here — never from mock-data and never from
- * Supabase directly. The gateway switches between two sources:
+ * Every content page imports from here — never from Supabase directly. There
+ * is exactly one real source: the Express content API (apps/api), which reads
+ * published rows out of Supabase under RLS. There is intentionally no mock
+ * data source — the site never invents posts, authors or counts; when the API
+ * has nothing to return, pages render a clean empty state.
  *
- *   - MOCK mode (default): returns the Phase 1 mock data so the site keeps
- *     rendering today's UI while the `posts` table is still empty (Phase 2D
- *     mock-post migration is intentionally deferred).
- *   - LIVE mode: fetches from the Express content API (apps/api) with ISR
- *     caching. Flip by setting NEXT_PUBLIC_USE_MOCK_DATA=false once real
- *     posts exist.
- *
- * Both modes return the exact same `@hco/shared` camelCase shapes, and the
- * query helpers below run identical pure filters over either source, so page
- * behavior is preserved across the switch. All functions are async and never
- * throw — failures degrade to empty results.
+ * All functions are async and never throw — a failure (or an unreachable API)
+ * degrades to an empty result (or `null` for the taxonomy, so callers can tell
+ * "couldn't load" apart from "nothing exists yet").
  */
-
-// ---- Mock / live switch --------------------------------------------------
-// NEXT_PUBLIC_USE_MOCK_DATA=false switches to the live API. Anything else
-// (including unset) means mock mode.
-const USE_MOCK_DATA = process.env.NEXT_PUBLIC_USE_MOCK_DATA !== 'false';
 
 // ---- Internal row shapes (mirror the API responses, snake_case) ----------
 
@@ -64,6 +54,7 @@ interface PostRow {
   title: string;
   description: string;
   content: string;
+  content_format: string | null;
   cover_image_url: string | null;
   author_id: string;
   category_id: string;
@@ -84,7 +75,6 @@ interface PostRow {
 // ---- Live transport ------------------------------------------------------
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
-const REVALIDATE_SECONDS = 60;
 const REQUEST_TIMEOUT_MS = 10_000;
 
 async function fetchJson<T>(path: string): Promise<T[] | null> {
@@ -94,15 +84,16 @@ async function fetchJson<T>(path: string): Promise<T[] | null> {
   }
 
   try {
-    // Next.js fetch caching (`next.revalidate`) only applies server-side.
-    // On the client (e.g. the search page) it is a no-op, so omit it there.
+    // Content is read live, never from Next's data cache. A short revalidate
+    // window made a category created seconds ago look "not found" (and hid a
+    // freshly published post) until the cache expired, which is exactly the
+    // wrong answer for a CMS-backed site. The upstream API is on loopback, so
+    // an uncached read is cheap.
     const init: RequestInit = {
       headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      cache: 'no-store',
     };
-    if (typeof window === 'undefined') {
-      init.next = { revalidate: REVALIDATE_SECONDS };
-    }
 
     const res = await fetch(`${API_URL}${path}`, init);
 
@@ -129,7 +120,8 @@ function mapCategory(row: CategoryRow): Category {
     description: row.description ?? undefined,
     color: row.color ?? undefined,
     icon: row.icon ?? undefined,
-    // postCount is display-only and not stored in the DB — left undefined.
+    // postCount is display-only and not stored in the DB — left undefined so
+    // the UI never shows an invented figure.
     createdAt: row.created_at,
   };
 }
@@ -157,6 +149,10 @@ function mapAuthor(row: AuthorRow): PostWithRelations['author'] {
   };
 }
 
+function normalizeFormat(value: string | null | undefined): PostContentFormat {
+  return value === 'html' || value === 'text' ? value : 'markdown';
+}
+
 function mapPost(row: PostRow): PostWithRelations {
   // The FK + RLS guarantee these embeds resolve for published posts, but the
   // API types them nullable — fall back defensively rather than crash.
@@ -164,7 +160,7 @@ function mapPost(row: PostRow): PostWithRelations {
     ? mapAuthor(row.author)
     : {
         id: row.author_id,
-        name: 'HCO Contributor',
+        name: 'Hackers Colony Contributor',
         slug: 'hco-contributor',
         createdAt: row.updated_at,
       };
@@ -183,6 +179,7 @@ function mapPost(row: PostRow): PostWithRelations {
     title: row.title,
     description: row.description,
     content: row.content,
+    contentFormat: normalizeFormat(row.content_format),
     coverImage: row.cover_image_url ?? undefined,
     authorId: row.author_id,
     categoryId: row.category_id,
@@ -202,10 +199,9 @@ function mapPost(row: PostRow): PostWithRelations {
   };
 }
 
-// ---- Sources: mock (default) or live API --------------------------------
+// ---- Sources -------------------------------------------------------------
 
 async function getCategoriesSource(): Promise<Category[] | null> {
-  if (USE_MOCK_DATA) return mockCategories;
   const rows = await fetchJson<CategoryRow>('/categories');
   // Preserve null (API unavailable / errored) so callers can distinguish
   // "couldn't load the taxonomy" from "there are no categories" — the
@@ -215,21 +211,17 @@ async function getCategoriesSource(): Promise<Category[] | null> {
 }
 
 async function getTagsSource(): Promise<Tag[]> {
-  if (USE_MOCK_DATA) return mockTags;
   const rows = await fetchJson<TagRow>('/tags');
   return (rows ?? []).map(mapTag);
 }
 
-/** Published posts with relations. Mock: the 6 mock posts. Live: API ([]) today. */
+/** Published posts with relations. Empty when the API is unreachable. */
 async function getPostsSource(): Promise<PostWithRelations[]> {
-  if (USE_MOCK_DATA) return mockPosts;
   const rows = await fetchJson<PostRow>('/posts');
   return (rows ?? []).map(mapPost);
 }
 
-// ---- Pure filters shared by both modes -----------------------------------
-// Semantics mirror the equivalent functions in apps/web/src/data/mock-data.ts
-// so the mock -> live switch is behavior-identical.
+// ---- Pure filters --------------------------------------------------------
 
 function publishedOnly(posts: PostWithRelations[]): PostWithRelations[] {
   return posts.filter((p) => p.status === 'published');
@@ -255,11 +247,10 @@ export function searchInPosts(
 // ---- Public gateway API --------------------------------------------------
 
 /**
- * All categories (mock: with postCount; live: without). Never throws.
- * Returns null only in live mode when the API is unreachable or errored, so
- * callers can tell "couldn't load" apart from "no categories exist". Use
- * `?? []` where an empty dataset is the correct degradation; use the null
- * check where a missing taxonomy must NOT look like an empty one.
+ * All categories. Never throws. Returns null only when the API is unreachable
+ * or errored, so callers can tell "couldn't load" apart from "no categories
+ * exist". Use `?? []` where an empty dataset is the correct degradation; use
+ * the null check where a missing taxonomy must NOT look like an empty one.
  */
 export async function getCategories(): Promise<Category[] | null> {
   return getCategoriesSource();

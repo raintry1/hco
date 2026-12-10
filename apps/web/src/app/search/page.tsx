@@ -248,7 +248,7 @@ export default function SearchPage() {
             <Search className="h-16 w-16 mx-auto text-muted-foreground/50 mb-4" aria-hidden="true" />
             <h2 className="text-xl font-semibold mb-2">Search articles, authors, and topics</h2>
             <p className="text-muted-foreground mb-8 max-w-md mx-auto">
-              Find the latest security research, tutorials, and career advice from the HCO community.
+              Find the latest security research, tutorials, and career advice from the Hackers Colony community.
             </p>
             
             <div className="flex flex-wrap items-center justify-center gap-2 mb-8">
@@ -270,10 +270,10 @@ export default function SearchPage() {
               <h3 className="text-sm font-semibold text-muted-foreground mb-4">Popular Categories</h3>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {[
-                  { name: 'Web Security', slug: 'web-security', count: 12 },
-                  { name: 'Cryptography', slug: 'cryptography', count: 6 },
-                  { name: 'Malware Analysis', slug: 'malware-analysis', count: 7 },
-                  { name: 'DevOps Security', slug: 'devops-security', count: 4 },
+                  { name: 'Web Security', slug: 'web-security' },
+                  { name: 'Cryptography', slug: 'cryptography' },
+                  { name: 'Malware Analysis', slug: 'malware-analysis' },
+                  { name: 'DevOps Security', slug: 'devops-security' },
                 ].map((cat) => (
                   <Link
                     key={cat.slug}
@@ -281,7 +281,6 @@ export default function SearchPage() {
                     className="p-4 border rounded-lg hover:border-primary/50 transition-colors text-left"
                   >
                     <p className="font-medium">{cat.name}</p>
-                    <p className="text-sm text-muted-foreground">{cat.count} articles</p>
                   </Link>
                 ))}
               </div>

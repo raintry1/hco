@@ -1,7 +1,14 @@
 node_modules/
 .next/
+.next-incoming/
+.next-previous/
+.next-dev/
+# Timestamped cold backups made before a deploy (see deploy.sh)
+.next-backup-*/
 dist/
 .env
 .env.*
 !.env.example
 *.tsbuildinfo
+# Internal ops/audit notes — kept out of the public repository.
+AUDIT_REPORT.md

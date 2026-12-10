@@ -4,6 +4,8 @@
  * input is validated here, server-side, before touching the database.
  */
 
+import type { PostContentFormat } from '@hco/shared';
+
 export type PostStatus = 'draft' | 'published';
 
 export interface PostInput {
@@ -11,6 +13,8 @@ export interface PostInput {
   slug?: string;
   description: string;
   content: string;
+  /** How `content` is authored. Always resolved — defaults to markdown. */
+  contentFormat: PostContentFormat;
   coverImageUrl?: string;
   categoryId: string;
   tagIds: string[];
@@ -74,6 +78,24 @@ export function validatePostInput(body: unknown): ValidationResult {
   const content = typeof record.content === 'string' ? record.content : '';
   if (typeof record.content !== 'string') {
     push('Content is required.');
+  }
+
+  const contentFormatRaw = record.contentFormat;
+  let contentFormat: PostContentFormat = 'markdown';
+  if (
+    contentFormatRaw !== undefined &&
+    contentFormatRaw !== null &&
+    contentFormatRaw !== ''
+  ) {
+    if (
+      contentFormatRaw !== 'markdown' &&
+      contentFormatRaw !== 'html' &&
+      contentFormatRaw !== 'text'
+    ) {
+      push('Content format must be "markdown", "html" or "text".');
+    } else {
+      contentFormat = contentFormatRaw;
+    }
   }
 
   const coverImageUrl = asOptionalString(record.coverImageUrl);
@@ -144,6 +166,7 @@ export function validatePostInput(body: unknown): ValidationResult {
       slug: slugRaw,
       description,
       content,
+      contentFormat,
       coverImageUrl,
       categoryId,
       tagIds,

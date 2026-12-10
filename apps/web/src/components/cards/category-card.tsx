@@ -4,30 +4,15 @@ import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { Category } from '@hco/shared';
 import { Card, CardContent } from '@/components/ui/card';
-import { Shield, Globe, Lock, Cpu, Bug, Server, Code, Briefcase } from 'lucide-react';
+import { CategoryIcon } from '@/components/cards/category-icon';
 
 interface CategoryCardProps {
   category: Category;
   variant?: 'default' | 'compact';
 }
 
-function getCategoryIcon(iconName: string) {
-  const icons: Record<string, React.ElementType> = {
-    shield: Shield,
-    globe: Globe,
-    lock: Lock,
-    cpu: Cpu,
-    bug: Bug,
-    server: Server,
-    code: Code,
-    briefcase: Briefcase,
-  };
-  return icons[iconName] || Shield;
-}
-
 export function CategoryCard({ category, variant = 'default' }: CategoryCardProps) {
   const isCompact = variant === 'compact';
-  const Icon = getCategoryIcon(category.icon || 'shield');
 
   return (
     <Link
@@ -43,20 +28,28 @@ export function CategoryCard({ category, variant = 'default' }: CategoryCardProp
           {!isCompact && (
             <div
               className="w-12 h-12 rounded-lg flex items-center justify-center mb-4"
-              style={{ backgroundColor: `${category.color}20` }}
+              style={{ backgroundColor: `${category.color ?? '#10b981'}20` }}
               aria-hidden="true"
             >
-              <Icon className="h-6 w-6" style={{ color: category.color }} />
+              <CategoryIcon
+                icon={category.icon}
+                className="h-6 w-6"
+                style={{ color: category.color ?? '#10b981' }}
+              />
             </div>
           )}
           <div className={cn('flex items-center gap-3', !isCompact && 'flex-col text-center')}>
             {isCompact && (
               <div
                 className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
-                style={{ backgroundColor: `${category.color}20` }}
+                style={{ backgroundColor: `${category.color ?? '#10b981'}20` }}
                 aria-hidden="true"
               >
-                <Icon className="h-5 w-5" style={{ color: category.color }} />
+                <CategoryIcon
+                  icon={category.icon}
+                  className="h-5 w-5"
+                  style={{ color: category.color ?? '#10b981' }}
+                />
               </div>
             )}
             <div>

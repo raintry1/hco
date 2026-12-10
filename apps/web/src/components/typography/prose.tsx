@@ -9,7 +9,7 @@ interface ProseProps {
 
 export function Prose({ children, className }: ProseProps) {
   return (
-    <div className={cn('prose prose-invert prose-purple max-w-none', className)}>
+    <div className={cn('prose prose-invert prose-emerald max-w-none', className)}>
       {children}
     </div>
   );

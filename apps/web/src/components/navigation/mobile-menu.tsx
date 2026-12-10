@@ -4,6 +4,7 @@ import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { X, Menu } from 'lucide-react';
 import { MobileNav, AuthButtons } from './main-nav';
+import { NotificationBell } from '@/components/notifications/notification-bell';
 import { Button } from '@/components/ui/button';
 
 export function MobileMenu() {
@@ -60,8 +61,15 @@ export function MobileMenu() {
               </div>
               <div className="flex-1 overflow-y-auto p-4">
                 <MobileNav onNavigate={() => setIsOpen(false)} />
+                <div className="mt-6">
+                  {/* Inline list: a portalled popover would paint underneath
+                      this overlay. Renders nothing when signed out. */}
+                  <NotificationBell layout="panel" />
+                </div>
                 <div className="mt-6 border-t pt-4">
-                  <AuthButtons onNavigate={() => setIsOpen(false)} />
+                  {/* Inline account panel: a portalled popover would render
+                      underneath this overlay on phones. */}
+                  <AuthButtons layout="panel" onNavigate={() => setIsOpen(false)} />
                 </div>
               </div>
             </div>

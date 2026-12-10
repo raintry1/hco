@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { ensureAdminRole } from '@/lib/admin';
 
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
@@ -16,11 +17,19 @@ export async function GET(request: Request) {
 
   if (code) {
     const supabase = createClient();
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
 
     if (!error) {
+      // An allowlisted admin email is promoted to role = 'admin' server-side on
+      // first sign-in and lands straight in the admin panel. Everyone else
+      // keeps the /profile destination — ordinary users get no admin surface
+      // and are never told the allowlist exists.
+      const isAdmin = data.user
+        ? await ensureAdminRole(supabase, data.user)
+        : false;
+
       // Only allow local paths to avoid open redirects.
-      const redirectTo = next?.startsWith('/') ? next : '/profile';
+      const redirectTo = next?.startsWith('/') ? next : isAdmin ? '/admin' : '/profile';
       return NextResponse.redirect(`${origin}${redirectTo}`);
     }
   }

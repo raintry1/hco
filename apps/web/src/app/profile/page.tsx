@@ -2,7 +2,14 @@ import { redirect } from 'next/navigation';
 import type { User } from '@supabase/supabase-js';
 import type { Profile } from '@hco/shared';
 import { createClient } from '@/lib/supabase/server';
+import { getAdminSession } from '@/lib/admin';
 import { ProfileContent } from './profile-content';
+
+export const metadata = {
+  title: 'Profile',
+  description: 'Your Hackers Colony account.',
+  robots: { index: false, follow: false },
+};
 
 export default async function ProfilePage() {
   let user: User | null = null;
@@ -35,5 +42,9 @@ export default async function ProfilePage() {
     redirect('/login');
   }
 
-  return <ProfileContent user={user} profile={profile} />;
+  // Same server-side gate the /admin area uses (admin allowlist + profiles.role),
+  // so the profile link can only appear for a real admin.
+  const isAdmin = Boolean(await getAdminSession());
+
+  return <ProfileContent user={user} profile={profile} isAdmin={isAdmin} />;
 }

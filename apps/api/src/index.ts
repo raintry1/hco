@@ -5,13 +5,17 @@ import { getSupabase } from './supabase';
 
 const app: Application = express();
 // Render assigns PORT automatically; fall back to 4040 only for local dev.
-const PORT = process.env.PORT || 4040;
+const PORT = Number(process.env.PORT) || 4040;
+// Bind address. On the VPS this is 127.0.0.1 (set in apps/api/.env) so the
+// content API is only reachable through nginx; the default stays 0.0.0.0 for
+// hosts that front the process themselves (e.g. Render assigns its own port
+// and needs the process to accept non-loopback connections).
 
 // CORS allowlist. Server-to-server requests (the Next.js gateway, health
 // checks, curl) carry no Origin header and are always allowed. Browser
 // requests must come from a known frontend origin: localhost for local
 // development, plus FRONTEND_URL / CORS_ORIGINS for deployed frontends
-// (e.g. FRONTEND_URL=https://hackerscolony.vercel.app on Render).
+// (e.g. FRONTEND_URL=https://hackerscolony.com).
 const LOCAL_DEV_ORIGINS = [
   'http://localhost:3000',
   'http://127.0.0.1:3000',
@@ -80,6 +84,7 @@ type PostRow = {
   title: string;
   description: string;
   content: string;
+  content_format: string | null;
   cover_image_url: string | null;
   author_id: string;
   category_id: string;
@@ -159,8 +164,10 @@ app.get('/health', (_req: Request, res: Response) => {
   res.json({ status: 'ok' });
 });
 
-app.listen(PORT, () => {
-  console.log(`🚀 API server running on http://localhost:${PORT}`);
+const HOST = process.env.HOST || '0.0.0.0';
+
+app.listen(PORT, HOST, () => {
+  console.log(`🚀 API server running on http://localhost:${PORT} (bound to ${HOST})`);
   console.log(`📋 Health check: http://localhost:${PORT}/health`);
   console.log(`📄 Content: GET /categories · GET /tags · GET /posts`);
 });

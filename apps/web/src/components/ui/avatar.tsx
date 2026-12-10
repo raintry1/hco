@@ -1,6 +1,14 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils';
 
+/**
+ * Base avatar primitive.
+ *
+ * The image is absolutely positioned over the fallback so the two can never
+ * sit beside each other. (Previously both were in normal flow inside a flex
+ * container, so a photo plus initials rendered as two half-width halves.)
+ * Prefer `UserAvatar` for real usage — it also handles load failures.
+ */
 const Avatar = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
     <div
@@ -16,7 +24,8 @@ const AvatarImage = React.forwardRef<HTMLImageElement, React.ImgHTMLAttributes<H
   ({ className, ...props }, ref) => (
     <img
       ref={ref}
-      className={cn('aspect-square h-full w-full', className)}
+      alt=""
+      className={cn('absolute inset-0 h-full w-full object-cover', className)}
       {...props}
     />
   )

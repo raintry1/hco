@@ -2,7 +2,12 @@ import Link from 'next/link';
 import { siteConfig } from '@/lib/site-config';
 import { Twitter, Github, MessageCircle, Mail, Facebook } from 'lucide-react';
 
-type FooterLink = { label: string; href?: string; external?: boolean };
+/**
+ * Every entry here points at a real, working destination. There is no
+ * href-optional/placeholder path: a link without a target cannot be added by
+ * accident (that was how the old dead "Style Guide"/"API Docs" rows existed).
+ */
+type FooterLink = { label: string; href: string; external?: boolean };
 
 export function Footer() {
   const currentYear = new Date().getFullYear();
@@ -11,8 +16,8 @@ export function Footer() {
     Platform: [
       { label: 'Home', href: '/' },
       { label: 'Blog', href: '/blog' },
-      { label: 'Nova AI', href: '/ai' },
-      { label: 'Bolt Bot', href: '/chat' },
+      { label: 'Nova AI', href: '/nova' },
+      { label: 'Bolt Bot', href: '/bolt' },
       { label: 'About', href: '/about' },
       { label: 'Contact', href: '/contact' },
     ],
@@ -21,13 +26,11 @@ export function Footer() {
       { label: 'X (Twitter)', href: siteConfig.links.twitter, external: true },
       { label: 'GitHub', href: siteConfig.links.github, external: true },
       { label: 'Facebook', href: siteConfig.links.facebook, external: true },
-      { label: 'Newsletter', href: '/newsletter' },
     ],
     Resources: [
-      { label: 'Write for Us' },
-      { label: 'Style Guide' },
-      { label: 'API Docs' },
-      { label: 'Status' },
+      { label: 'Write for Us', href: '/write-for-us' },
+      { label: 'API Docs', href: '/api-docs' },
+      { label: 'Status', href: '/status' },
     ],
     Legal: [
       { label: 'Privacy Policy', href: '/privacy' },
@@ -50,9 +53,9 @@ export function Footer() {
       <div className="container-narrow py-12 lg:py-16">
         <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-5">
           <div className="lg:col-span-2 space-y-4">
-            <Link href="/" className="flex items-center gap-2" aria-label="Hackers Colony Official - Home">
-              <span className="text-xl font-bold bg-gradient-to-r from-purple-500 to-purple-300 bg-clip-text text-transparent">
-                HCO
+            <Link href="/" className="flex items-center" aria-label="Hackers Colony — Home">
+              <span className="text-xl font-bold tracking-tight text-foreground">
+                Hackers Colony
               </span>
             </Link>
             <p className="text-sm text-muted-foreground max-w-xs">
@@ -80,20 +83,14 @@ export function Footer() {
               <ul className="space-y-3" role="list">
                 {links.map((link) => (
                   <li key={link.label}>
-                    {link.href ? (
-                      <Link
-                        href={link.href}
-                        className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-                        target={link.external ? '_blank' : undefined}
-                        rel={link.external ? 'noopener noreferrer' : undefined}
-                      >
-                        {link.label}
-                      </Link>
-                    ) : (
-                      <span className="text-sm text-muted-foreground/60 cursor-default">
-                        {link.label}
-                      </span>
-                    )}
+                    <Link
+                      href={link.href}
+                      className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+                      target={link.external ? '_blank' : undefined}
+                      rel={link.external ? 'noopener noreferrer' : undefined}
+                    >
+                      {link.label}
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -106,7 +103,7 @@ export function Footer() {
             © {currentYear} {siteConfig.name}. All rights reserved.
           </p>
           <p className="text-sm text-muted-foreground text-center md:text-right">
-            Built with Next.js, Tailwind CSS, and ❤️ by the HCO community.
+            Built with Next.js and Tailwind CSS by the Hackers Colony community.
           </p>
         </div>
       </div>

@@ -1,10 +1,11 @@
-import { Metadata } from 'next';
-import { siteConfig } from '@/lib/site-config';
+import type { Metadata } from 'next';
+import { siteConfig, pageMetadata } from '@/lib/site-config';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: 'Terms of Service',
-  description: 'Rules for using the Hackers Colony Official platform.',
-};
+  description: 'Rules for using the Hackers Colony platform.',
+  path: '/terms',
+});
 
 const sections = [
   {
@@ -21,7 +22,7 @@ const sections = [
   },
   {
     heading: 'Intellectual property',
-    body: 'Articles remain the property of their authors and HCO. Do not republish full articles without permission; short quotes with attribution are fine.',
+    body: 'Articles remain the property of their authors and Hackers Colony. Do not republish full articles without permission; short quotes with attribution are fine.',
   },
   {
     heading: 'No warranties',

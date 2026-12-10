@@ -1,15 +1,25 @@
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { Loader2 } from 'lucide-react';
 import { LoginForm } from './login-form';
+
+// Sign-in is a utility page: keep it out of the index (robots.txt is not a
+// substitute — a disallowed URL can still be indexed from links). `follow` is
+// left on so the crawl can still walk the site's navigation from here.
+export const metadata: Metadata = {
+  title: 'Sign In',
+  description: 'Sign in to Hackers Colony with Google to comment and manage your profile.',
+  robots: { index: false, follow: true },
+};
 
 export default function LoginPage() {
   return (
     <Suspense fallback={
       <div className="min-h-screen flex items-center justify-center py-12 px-4" style={{ backgroundColor: 'hsl(var(--muted) / 0.3)' }}>
         <div className="w-full max-w-md">
-          <div className="flex items-center justify-center gap-2 mb-8">
-            <span className="text-2xl font-bold bg-gradient-to-r from-purple-500 to-purple-300 bg-clip-text text-transparent">
-              HCO
+          <div className="flex items-center justify-center mb-8">
+            <span className="text-2xl font-bold tracking-tight text-foreground">
+              Hackers Colony
             </span>
           </div>
           <div className="flex items-center justify-center">

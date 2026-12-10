@@ -1,14 +1,15 @@
-# Hackers Colony Official - robots.txt
+# Hackers Colony - robots.txt
 User-agent: *
 Allow: /
 
-# Disallow admin and API routes
+# Disallow admin, API and account routes
 Disallow: /api/
 Disallow: /admin/
-Disallow: /login
 Disallow: /profile
-Disallow: /_next/
-Disallow: /*.json$
+
+# Do NOT block /_next/ or other CSS/JS assets: search engines need them to
+# render pages. /login is also left crawlable so its noindex meta tag is read.
+# (Do not list /login here — a robots-disallowed URL can still be indexed.)
 
 # Sitemap
-Sitemap: https://hco.dev/sitemap.xml
+Sitemap: https://hackerscolony.com/sitemap.xml

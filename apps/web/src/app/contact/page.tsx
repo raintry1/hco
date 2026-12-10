@@ -1,22 +1,21 @@
-import { Metadata } from 'next';
-import { Mail, Phone, Instagram, MessageCircle, Github, Twitter, Facebook, Send } from 'lucide-react';
+import type { Metadata } from 'next';
+import { Mail, Instagram, MessageCircle, Github, Twitter, Facebook } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
-import { siteConfig } from '@/lib/site-config';
+import { siteConfig, pageMetadata } from '@/lib/site-config';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: 'Contact',
-  description: 'Contact the Hackers Colony Official team and join the community.',
-};
+  description: 'Contact the Hackers Colony team and join the community.',
+  path: '/contact',
+});
 
 const channels = [
   { icon: Mail, label: 'Email', value: 'hackerscolonynew@gmail.com', href: 'mailto:hackerscolonynew@gmail.com' },
-  { icon: Phone, label: 'Phone', value: '+91 84206 11159', href: 'tel:+918420611159' },
   { icon: Instagram, label: 'Instagram', value: '@hackers_colony_official', href: 'https://instagram.com/hackers_colony_official' },
   { icon: Twitter, label: 'X (Twitter)', value: '@Hackers_Colony', href: siteConfig.links.twitter },
   { icon: Github, label: 'GitHub', value: 'Hackerscolonyofficial', href: siteConfig.links.github },
   { icon: MessageCircle, label: 'Discord', value: 'Join the server', href: siteConfig.links.discord },
   { icon: Facebook, label: 'Facebook', value: 'Hackers Colony', href: siteConfig.links.facebook },
-  { icon: Send, label: 'Newsletter', value: 'Weekly security research', href: '/newsletter' },
 ];
 
 export default function ContactPage() {
