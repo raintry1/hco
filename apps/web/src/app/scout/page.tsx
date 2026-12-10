@@ -1,10 +1,25 @@
 import type { Metadata } from 'next';
 import { BoltChat } from '@/components/ai/bolt-chat';
 import { requireUser } from '@/lib/require-user';
+import { defaultOgImage, siteConfig } from '@/lib/site-config';
 
 export const metadata: Metadata = {
   title: 'Scout Video Bot',
   description: 'Ask Scout — ethical hacking video tutorials and Termux commands.',
+  alternates: { canonical: '/scout' },
+  openGraph: {
+    title: 'Scout · Hackers Colony',
+    description: 'Ethical hacking video tutorials and Termux commands, one tap away.',
+    url: `${siteConfig.url}/scout`,
+    type: 'website',
+    images: [defaultOgImage],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Scout · Hackers Colony',
+    description: 'Ethical hacking video tutorials and Termux commands, one tap away.',
+    images: [defaultOgImage.url],
+  },
 };
 
 /**
@@ -13,7 +28,7 @@ export const metadata: Metadata = {
  * old URL keeps working. The chat card fills the viewport under the site
  * header, like the standalone bolt-bot page it replaces.
  */
-export default async function BoltPage() {
+export default async function ScoutPage() {
   await requireUser('/scout');
   return (
     <div className="container-narrow py-6 lg:py-8">
