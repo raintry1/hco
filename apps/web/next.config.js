@@ -6,11 +6,16 @@ const nextConfig = {
   // "Cannot find module '.next/server/app/...'". See ../../deploy.sh.
   distDir: process.env.NEXT_DIST_DIR || '.next',
   images: {
+    // Only the hosts that actually serve post covers. A wildcard here is the
+    // documented vector for the Next image-optimizer DoS advisory, so the
+    // allow-list is deliberately narrow. Admin uploads land on the Supabase
+    // project host, which is added from the same env var the app already uses.
     remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: '**',
-      },
+      { protocol: 'https', hostname: 'images.unsplash.com' },
+      { protocol: 'https', hostname: 'external-content.duckduckgo.com' },
+      ...(process.env.NEXT_PUBLIC_SUPABASE_URL
+        ? [{ protocol: 'https', hostname: new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname }]
+        : []),
     ],
   },
   experimental: {
