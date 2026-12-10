@@ -99,15 +99,15 @@ export function BoltChat() {
   }, []);
 
   return (
-    <section className="flex h-[calc(100dvh-11rem)] min-h-[26rem] w-full flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl shadow-emerald-500/5">
+    <section className="flex h-[calc(100dvh-11rem)] min-h-[26rem] w-full flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl shadow-primary/5">
       {/* Toolbar */}
       <header className="relative z-10 flex shrink-0 items-center gap-3 border-b border-border bg-card/90 px-4 py-3 backdrop-blur sm:px-5">
         <div className="relative shrink-0">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-primary/40 bg-primary/10">
-            <Zap className="h-4 w-4 text-emerald-300" aria-hidden="true" />
+            <Zap className="h-4 w-4 text-primary" aria-hidden="true" />
           </div>
           <span
-            className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-card bg-emerald-400"
+            className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-card bg-primary"
             aria-hidden="true"
           />
         </div>
@@ -119,7 +119,7 @@ export function BoltChat() {
               v2 · rules
             </span>
           </div>
-          <p className="hc-chat-kicker truncate text-emerald-400/80">
+          <p className="hc-chat-kicker truncate text-primary">
             tutorial bot · instant replies
           </p>
         </div>
@@ -159,7 +159,7 @@ export function BoltChat() {
               <span className="hc-chat-kicker flex items-center gap-1.5 text-muted-foreground/70">
                 {msg.who === 'bot' ? (
                   <>
-                    <Bot className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                    <Bot className="h-3 w-3 text-primary" aria-hidden="true" />
                     bolt
                   </>
                 ) : (
@@ -196,7 +196,7 @@ export function BoltChat() {
           {typing ? (
             <div className="bolt-msg flex flex-col items-start gap-1.5">
               <span className="hc-chat-kicker flex items-center gap-1.5 text-muted-foreground/70">
-                <Bot className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                <Bot className="h-3 w-3 text-primary" aria-hidden="true" />
                 bolt
               </span>
               <span className="flex items-center gap-2 rounded-lg border border-border border-l-2 border-l-primary/60 bg-card/95 px-4 py-3">
@@ -219,11 +219,11 @@ export function BoltChat() {
             onClick={() => send(cmd)}
             className={`bolt-chip shrink-0 rounded-md border px-2.5 py-1.5 font-mono text-[11px] ${
               index === 0
-                ? 'border-primary/50 bg-primary/10 text-emerald-300'
+                ? 'border-primary/50 bg-primary/10 text-primary'
                 : 'border-border text-muted-foreground'
             }`}
           >
-            <span className="mr-1 text-emerald-400/70" aria-hidden="true">
+            <span className="mr-1 text-primary/70" aria-hidden="true">
               /
             </span>
             {cmd}

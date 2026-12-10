@@ -93,12 +93,13 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
 
   return (
     <div className="flex flex-col">
-      <section className="border-b bg-muted/30 py-16 lg:py-20">
-        <div className="container-narrow text-center">
-          <h1 className="mb-4 text-4xl font-bold tracking-tight sm:text-5xl">
+      <section className="pb-8 pt-12 lg:pt-16">
+        <div className="container-narrow">
+          <span className="hc-label">// Archive</span>
+          <h1 className="hc-display mt-2 text-4xl sm:text-5xl">
             Hackers Colony Blog
           </h1>
-          <p className="mx-auto max-w-2xl text-lg text-muted-foreground">
+          <p className="mt-3 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
             Practical security research — web security, cryptography, reverse
             engineering, DevSecOps and careers.
           </p>
@@ -107,14 +108,14 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
 
       {/* Search + taxonomy filters — a plain GET form, so filtering works
           without JavaScript and every filtered view is a real, shareable URL. */}
-      <section className="border-b py-8" aria-labelledby="filters-heading">
+      <section className="pb-8" aria-labelledby="filters-heading">
         <div className="container-narrow">
           <h2 id="filters-heading" className="sr-only">
             Search and filter articles
           </h2>
           <form method="GET" action="/blog" className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="flex-1">
-              <label htmlFor="blog-q" className="mb-1 block text-sm font-medium">
+              <label htmlFor="blog-q" className="mb-1.5 block font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                 Search
               </label>
               <input
@@ -123,19 +124,19 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
                 type="search"
                 defaultValue={query}
                 placeholder="Search titles, topics, authors…"
-                className="w-full rounded-md border border-input bg-background px-4 py-2.5 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                className="w-full rounded-xl border border-primary/20 bg-card px-4 py-2.5 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               />
             </div>
 
             <div className="sm:w-56">
-              <label htmlFor="blog-category" className="mb-1 block text-sm font-medium">
+              <label htmlFor="blog-category" className="mb-1.5 block font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                 Category
               </label>
               <select
                 id="blog-category"
                 name="category"
                 defaultValue={categorySlug}
-                className="w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                className="w-full rounded-xl border border-primary/20 bg-card px-3 py-2.5 text-sm ring-offset-background focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 <option value="">All categories</option>
                 {(categories ?? []).map((category) => (
@@ -147,14 +148,14 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
             </div>
 
             <div className="sm:w-48">
-              <label htmlFor="blog-tag" className="mb-1 block text-sm font-medium">
+              <label htmlFor="blog-tag" className="mb-1.5 block font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                 Tag
               </label>
               <select
                 id="blog-tag"
                 name="tag"
                 defaultValue={tagSlug}
-                className="w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                className="w-full rounded-xl border border-primary/20 bg-card px-3 py-2.5 text-sm ring-offset-background focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 <option value="">All tags</option>
                 {tags.map((tag) => (
@@ -208,7 +209,7 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
       {featured && (
         <section className="py-12 lg:py-16" aria-labelledby="featured-heading">
           <div className="container-narrow">
-            <h2 id="featured-heading" className="mb-6 text-2xl font-bold">
+            <h2 id="featured-heading" className="hc-display mb-6 text-2xl">
               Featured Article
             </h2>
             <FeaturedPostCard post={featured} />
@@ -223,10 +224,10 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
       >
         <div className="container-narrow">
           <div className="mb-8 flex flex-wrap items-end justify-between gap-2">
-            <h2 id="articles-heading" className="text-2xl font-bold">
+            <h2 id="articles-heading" className="hc-display text-2xl">
               {hasFilters ? 'Matching Articles' : 'All Articles'}
             </h2>
-            <p className="text-sm text-muted-foreground" aria-live="polite">
+            <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground" aria-live="polite">
               {total === 0
                 ? 'No articles'
                 : `${start + 1}–${Math.min(start + PAGE_SIZE, total)} of ${total} article${
@@ -270,10 +271,10 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
         <section className="border-t py-12 lg:py-16" aria-labelledby="browse-heading">
           <div className="container-narrow">
             <div className="mb-6 flex items-center justify-between">
-              <h2 id="browse-heading" className="text-2xl font-bold">
+              <h2 id="browse-heading" className="hc-display text-2xl">
                 Browse by Category
               </h2>
-              <Link href="/categories" className="text-sm font-medium text-primary hover:underline">
+              <Link href="/categories" className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-primary hover:underline">
                 View all categories
               </Link>
             </div>
@@ -282,7 +283,7 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
                 <li key={category.id}>
                   <Link
                     href={blogHref({ category: category.slug })}
-                    className="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors hover:border-primary/50 hover:text-primary"
+                    className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-sm transition-colors hover:border-primary hover:bg-primary/10 hover:text-primary"
                   >
                     <span
                       aria-hidden="true"

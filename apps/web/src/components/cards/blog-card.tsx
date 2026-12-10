@@ -1,11 +1,8 @@
-'use client';
-
 import Link from 'next/link';
 import { ArrowRight, Clock, Flame, Star, User } from 'lucide-react';
 import { cn, formatDate } from '@/lib/utils';
 import type { PostWithRelations } from '@hco/shared';
 import { CoverImage } from '@/components/blog/cover-image';
-import { Badge } from '@/components/ui/badge';
 
 interface BlogCardProps {
   post: PostWithRelations;
@@ -21,6 +18,8 @@ interface BlogCardProps {
  * image, category, title, short excerpt, date, and (where asked for) the real
  * author and the stored reading time. Never the post body or invented
  * engagement figures.
+ *
+ * Server component: no state, no effects — so none of this runs in the browser.
  */
 export function BlogCard({
   post,
@@ -34,10 +33,10 @@ export function BlogCard({
   const isCompact = variant === 'compact';
 
   return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-lg border bg-card shadow-sm transition-colors hover:border-primary/40">
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border-2 border-primary/35 bg-card shadow-brutal-sm transition-all hover:-translate-x-0.5 hover:-translate-y-0.5 hover:border-primary hover:shadow-brutal">
       <Link
         href={`/blog/${post.slug}`}
-        className="relative z-[1] block"
+        className="relative z-[1] block overflow-hidden border-b-2 border-primary/20 bg-[#050706]"
         aria-label={`Read "${post.title}"`}
       >
         <CoverImage
@@ -49,38 +48,38 @@ export function BlogCard({
               : '(max-width: 768px) 100vw, 33vw'
           }
           priority={isFeatured}
+          className="transition-transform duration-300 group-hover:scale-[1.02]"
         />
         {(post.featured || post.trending) && (
-          <div className="absolute top-3 left-3 flex gap-1">
+          <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
             {post.featured && (
-              <Badge variant="brand" className="gap-1">
+              <span className="hc-sticker">
                 <Star className="h-3 w-3" aria-hidden="true" />
                 Featured
-              </Badge>
+              </span>
             )}
             {post.trending && (
-              <Badge variant="default" className="gap-1">
+              <span className="hc-sticker">
                 <Flame className="h-3 w-3" aria-hidden="true" />
                 Trending
-              </Badge>
+              </span>
             )}
           </div>
         )}
       </Link>
 
-      <div className={cn('flex flex-1 flex-col', isFeatured ? 'p-6' : 'p-4')}>
-        <div className="flex flex-wrap items-center gap-2 mb-2">
+      <div className={cn('flex flex-1 flex-col', isFeatured ? 'p-6' : 'p-5')}>
+        <div className="mb-3 flex flex-wrap items-center gap-2">
           {showCategory && (
             <Link
               href={`/categories/${post.category.slug}`}
-              className="relative z-[1] rounded bg-primary/10 px-2 py-0.5 text-xs font-medium"
-              style={{ color: post.category.color || 'hsl(var(--primary))' }}
+              className="relative z-[1] rounded-full border border-primary/30 px-2.5 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.12em] text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
             >
               {post.category.name}
             </Link>
           )}
           {showDate && (
-            <time dateTime={post.publishedAt} className="text-xs text-muted-foreground">
+            <time dateTime={post.publishedAt} className="hc-label text-muted-foreground">
               {formatDate(post.publishedAt)}
             </time>
           )}
@@ -95,7 +94,7 @@ export function BlogCard({
         >
           <h2
             className={cn(
-              'font-semibold leading-snug transition-colors group-hover:text-primary',
+              'font-extrabold leading-snug tracking-tight transition-colors group-hover:text-primary',
               isFeatured ? 'mb-3 text-2xl' : 'mb-2 line-clamp-2 text-lg',
               isCompact ? 'text-base' : ''
             )}
@@ -118,7 +117,7 @@ export function BlogCard({
         {/* Real author and reading time — only rendered when a section asks
             for them, so the listing stays as compact as before. */}
         {(showAuthor || showReadingTime) && (
-          <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border/60 pt-3 text-xs text-muted-foreground">
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border/70 pt-3 font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground">
             {showAuthor && post.author && (
               <span className="flex items-center gap-1.5">
                 <User className="h-3.5 w-3.5" aria-hidden="true" />
@@ -153,13 +152,11 @@ export function BlogCardGrid({ posts }: { posts: PostWithRelations[] }) {
  * mobile. Kept separate from BlogCard so the grid card stays compact.
  */
 export function FeaturedPostCard({ post }: { post: PostWithRelations }) {
-  const categoryColor = post.category.color || 'hsl(var(--primary))';
-
   return (
-    <article className="group grid overflow-hidden rounded-xl border bg-card shadow-sm transition-colors hover:border-primary/40 md:grid-cols-2">
+    <article className="group grid overflow-hidden rounded-2xl border-2 border-primary/40 bg-card shadow-brutal transition-all hover:-translate-x-0.5 hover:-translate-y-0.5 hover:border-primary md:grid-cols-2">
       <Link
         href={`/blog/${post.slug}`}
-        className="relative block h-full"
+        className="relative block h-full overflow-hidden border-b-2 border-primary/25 bg-[#050706] md:border-b-0 md:border-r-2"
         aria-label={`Read "${post.title}"`}
       >
         <CoverImage
@@ -167,32 +164,29 @@ export function FeaturedPostCard({ post }: { post: PostWithRelations }) {
           alt={post.title}
           priority
           sizes="(max-width: 768px) 100vw, 50vw"
-          className="md:h-full md:min-h-[260px] md:aspect-auto"
+          className="transition-transform duration-300 group-hover:scale-[1.02] md:aspect-auto md:h-full md:min-h-[260px]"
         />
         {(post.featured || post.trending) && (
-          <div className="absolute left-3 top-3 flex gap-1">
+          <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
             {post.featured && (
-              <Badge variant="brand" className="gap-1">
+              <span className="hc-sticker">
                 <Star className="h-3 w-3" aria-hidden="true" />
                 Featured
-              </Badge>
+              </span>
             )}
             {post.trending && (
-              <Badge variant="default" className="gap-1">
+              <span className="hc-sticker">
                 <Flame className="h-3 w-3" aria-hidden="true" />
                 Trending
-              </Badge>
+              </span>
             )}
           </div>
         )}
       </Link>
 
       <div className="flex flex-col p-6 lg:p-8">
-        <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <span
-            className="rounded bg-primary/10 px-2 py-0.5 font-medium"
-            style={{ color: categoryColor }}
-          >
+        <div className="mb-3 flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
+          <span className="rounded-full border border-primary/30 px-2.5 py-1 text-primary">
             {post.category.name}
           </span>
           <time dateTime={post.publishedAt}>{formatDate(post.publishedAt)}</time>
@@ -203,7 +197,7 @@ export function FeaturedPostCard({ post }: { post: PostWithRelations }) {
         </div>
 
         <Link href={`/blog/${post.slug}`}>
-          <h2 className="text-balance text-2xl font-bold leading-tight tracking-tight transition-colors group-hover:text-primary lg:text-3xl">
+          <h2 className="text-balance text-2xl font-extrabold leading-tight tracking-tight transition-colors group-hover:text-primary lg:text-3xl">
             {post.title}
           </h2>
         </Link>
@@ -212,14 +206,14 @@ export function FeaturedPostCard({ post }: { post: PostWithRelations }) {
           <p className="mt-3 line-clamp-3 text-muted-foreground">{post.description}</p>
         )}
 
-        <div className="mt-auto flex items-center justify-between gap-4 border-t border-border/60 pt-5">
+        <div className="mt-auto flex items-center justify-between gap-4 border-t border-border/70 pt-5">
           <span className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
             <User className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="truncate">{post.author.name}</span>
           </span>
           <Link
             href={`/blog/${post.slug}`}
-            className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-primary hover:underline"
+            className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-primary hover:underline"
           >
             Read article
             <ArrowRight className="h-4 w-4" aria-hidden="true" />

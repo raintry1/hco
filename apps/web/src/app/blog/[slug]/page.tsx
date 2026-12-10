@@ -99,21 +99,21 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   return (
     <article className="min-h-screen">
       {/* Breadcrumb */}
-      <nav className="border-b bg-card" aria-label="Breadcrumb">
-        <div className="container-narrow py-4">
-          <ol className="flex list-none items-center gap-2 overflow-x-auto whitespace-nowrap text-sm text-muted-foreground">
+      <nav aria-label="Breadcrumb">
+        <div className="container-narrow pb-2 pt-6">
+          <ol className="flex list-none items-center gap-2 overflow-x-auto whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
             <li>
-              <Link href="/" className="hover:text-foreground transition-colors">Home</Link>
+              <Link href="/" className="transition-colors hover:text-primary">Home</Link>
             </li>
             <li aria-hidden="true">/</li>
             <li>
-              <Link href="/blog" className="hover:text-foreground transition-colors">Blog</Link>
+              <Link href="/blog" className="transition-colors hover:text-primary">Blog</Link>
             </li>
             <li aria-hidden="true">/</li>
             <li>
               <Link
                 href={`/categories/${post.category.slug}`}
-                className="hover:text-foreground transition-colors"
+                className="transition-colors hover:text-primary"
               >
                 {post.category.name}
               </Link>
@@ -143,7 +143,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
       {/* 2. Title + 3. meta row */}
       <header className="container-narrow pt-10 lg:pt-12">
         <div className="mx-auto max-w-3xl">
-          <h1 className="text-3xl font-bold leading-tight tracking-tight text-balance sm:text-4xl lg:text-5xl">
+          <h1 className="text-balance text-3xl font-extrabold leading-[1.08] tracking-tight sm:text-4xl lg:text-5xl">
             {post.title}
           </h1>
 
@@ -175,8 +175,8 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
 
             <Link
               href={`/categories/${post.category.slug}`}
-              className="rounded px-2 py-0.5 text-xs font-medium"
-              style={{ backgroundColor: `${categoryColor}20`, color: categoryColor }}
+              className="rounded-full border border-primary/30 px-2.5 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.1em]"
+              style={{ backgroundColor: `${categoryColor}18`, color: categoryColor }}
             >
               {post.category.name}
             </Link>
@@ -193,7 +193,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
       <div className="container-narrow py-10 lg:py-14">
         <div className="mx-auto max-w-3xl">
           {post.description && (
-            <p className="mb-8 border-l-2 border-primary/40 pl-4 text-lg leading-relaxed text-muted-foreground">
+            <p className="mb-8 border-l-2 border-primary pl-4 text-lg leading-relaxed text-muted-foreground">
               {post.description}
             </p>
           )}
@@ -205,7 +205,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
       {/* 5. Article footer — tags, share, and a real author bio only */}
       <div className="container-narrow">
         <div className="mx-auto max-w-3xl">
-          <div className="flex flex-wrap items-center justify-between gap-6 border-t pt-8">
+          <div className="flex flex-wrap items-center justify-between gap-6 border-t border-border pt-8">
             {post.tags.length > 0 ? (
               <div className="flex flex-wrap items-center gap-2">
                 <TagIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
@@ -213,7 +213,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
                   <Link
                     key={tag.id}
                     href={`/blog?tag=${tag.slug}`}
-                    className="rounded bg-muted px-3 py-1 text-sm transition-colors hover:bg-accent"
+                    className="rounded-full border border-border px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground transition-colors hover:border-primary hover:text-primary"
                   >
                     {tag.name}
                   </Link>
@@ -228,7 +228,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
           {post.author.bio && (
             <>
               <Separator className="my-10" />
-              <div className="flex gap-4">
+              <div className="flex gap-4 rounded-2xl border border-border bg-card p-5">
                 <UserAvatar
                   src={post.author.avatar}
                   name={post.author.name}
@@ -252,17 +252,17 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
           {/* Related articles — computed from this post's real category/tags */}
           {relatedPosts.length > 0 && (
             <section className="mt-14" aria-labelledby="related-heading">
-              <h2 id="related-heading" className="mb-6 text-2xl font-bold">
+              <h2 id="related-heading" className="hc-display mb-6 text-2xl">
                 Related Articles
               </h2>
               <div className="grid gap-6 sm:grid-cols-2">
                 {relatedPosts.map((relatedPost) => (
                   <article
                     key={relatedPost.id}
-                    className="flex h-full flex-col rounded-lg border bg-card p-5 transition-colors hover:border-primary/50"
+                    className="flex h-full flex-col rounded-2xl border-2 border-primary/20 bg-card p-5 transition-all hover:-translate-y-0.5 hover:border-primary hover:shadow-brutal-sm"
                   >
                     <Link href={`/blog/${relatedPost.slug}`} className="block">
-                      <h3 className="mb-2 font-semibold leading-snug line-clamp-2">
+                      <h3 className="mb-2 line-clamp-2 font-bold leading-snug tracking-tight">
                         {relatedPost.title}
                       </h3>
                       <p className="line-clamp-2 text-sm text-muted-foreground">

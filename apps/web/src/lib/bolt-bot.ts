@@ -821,7 +821,7 @@ export function formatBoltHtml(text: string): string {
   html = html.replace(/\*\*([\s\S]*?)\*\*/g, '<strong>$1</strong>');
   html = html.replace(
     /&lt;code&gt;([\s\S]*?)&lt;\/code&gt;/g,
-    '<code class="rounded border border-border bg-black/50 px-1.5 py-0.5 font-mono text-[12px] text-emerald-300">$1</code>'
+    '<code class="rounded border border-border bg-black/50 px-1.5 py-0.5 font-mono text-[12px] text-primary">$1</code>'
   );
   html = html.replace(
     /(https?:\/\/[^\s<]+)/g,
@@ -960,7 +960,7 @@ const LEGACY_MISSES = ['no specific link available', 'Command not found'];
 
 /** The "Do you mean ..." strip shown above a fuzzy reply. */
 export function boltSuggestionStrip(keyword: string): string {
-  return `<span class="text-[11px] text-muted-foreground">🤔 Do you mean</span><span class="font-mono text-[12px] font-semibold text-emerald-300">"${escapeBoltText(
+  return `<span class="text-[11px] text-muted-foreground">🤔 Do you mean</span><span class="font-mono text-[12px] font-semibold text-primary">"${escapeBoltText(
     keyword
   )}"</span><span class="text-[11px] text-muted-foreground">?</span>`;
 }

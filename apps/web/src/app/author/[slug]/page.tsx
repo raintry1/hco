@@ -38,9 +38,9 @@ export default async function AuthorPage({ params }: AuthorPageProps) {
 
   return (
     <div className="min-h-screen">
-      <header className="border-b bg-card">
-        <div className="container-narrow py-12 lg:py-16">
-          <div className="max-w-3xl mx-auto flex flex-col sm:flex-row items-center sm:items-start gap-6 text-center sm:text-left">
+      <header className="pb-8 pt-10 lg:pt-14">
+        <div className="container-narrow">
+          <div className="flex max-w-3xl flex-col items-center gap-6 text-center sm:flex-row sm:items-start sm:text-left">
             <UserAvatar
               src={author.avatar}
               name={author.name}
@@ -49,11 +49,12 @@ export default async function AuthorPage({ params }: AuthorPageProps) {
               textClassName="text-2xl"
             />
             <div className="min-w-0">
-              <h1 className="text-3xl font-bold tracking-tight">{author.name}</h1>
+              <span className="hc-label">// Author</span>
+              <h1 className="hc-display mt-1 text-3xl tracking-tight">{author.name}</h1>
               {author.bio && (
-                <p className="text-muted-foreground mt-2">{author.bio}</p>
+                <p className="mt-2 text-muted-foreground">{author.bio}</p>
               )}
-              <p className="text-sm text-muted-foreground mt-3">
+              <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
                 {posts.length} published article{posts.length === 1 ? '' : 's'}
               </p>
             </div>
@@ -61,7 +62,7 @@ export default async function AuthorPage({ params }: AuthorPageProps) {
         </div>
       </header>
 
-      <div className="container-narrow py-12 lg:py-16">
+      <div className="container-narrow pb-12">
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {posts.map((post) => (
             <BlogCard key={post.id} post={post} />

@@ -4,48 +4,52 @@
 
 @layer base {
   :root {
-    --background: 0 0% 3%;
-    --foreground: 0 0% 98%;
-    --card: 0 0% 6%;
-    --card-foreground: 0 0% 98%;
-    --popover: 0 0% 6%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 152 76% 45%;
-    --primary-foreground: 152 90% 6%;
-    --secondary: 0 0% 12%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 12%;
-    --muted-foreground: 0 0% 63%;
-    --accent: 0 0% 12%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
+    /* Neon-brutalist palette (direction G): near-black canvas, lime primary,
+       purple used as the secondary accent / hard shadow. */
+    --background: 200 22% 4%;
+    --foreground: 75 20% 93%;
+    --card: 195 16% 6%;
+    --card-foreground: 75 20% 93%;
+    --popover: 195 16% 6%;
+    --popover-foreground: 75 20% 93%;
+    --primary: 77 100% 62%;
+    --primary-foreground: 90 100% 5%;
+    --secondary: 195 10% 12%;
+    --secondary-foreground: 75 20% 93%;
+    --muted: 195 10% 11%;
+    --muted-foreground: 110 6% 58%;
+    --accent: 195 10% 14%;
+    --accent-foreground: 75 20% 93%;
+    --destructive: 0 63% 45%;
     --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 18%;
-    --input: 0 0% 18%;
-    --ring: 152 76% 45%;
-    --radius: 0.75rem;
+    --border: 195 12% 16%;
+    --input: 195 12% 18%;
+    --ring: 77 100% 62%;
+    --radius: 0.85rem;
+    --purple: 262 100% 77%;
   }
 
   .dark {
-    --background: 0 0% 3%;
-    --foreground: 0 0% 98%;
-    --card: 0 0% 6%;
-    --card-foreground: 0 0% 98%;
-    --popover: 0 0% 6%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 152 76% 45%;
-    --primary-foreground: 152 90% 6%;
-    --secondary: 0 0% 12%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 12%;
-    --muted-foreground: 0 0% 63%;
-    --accent: 0 0% 12%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
+    --background: 200 22% 4%;
+    --foreground: 75 20% 93%;
+    --card: 195 16% 6%;
+    --card-foreground: 75 20% 93%;
+    --popover: 195 16% 6%;
+    --popover-foreground: 75 20% 93%;
+    --primary: 77 100% 62%;
+    --primary-foreground: 90 100% 5%;
+    --secondary: 195 10% 12%;
+    --secondary-foreground: 75 20% 93%;
+    --muted: 195 10% 11%;
+    --muted-foreground: 110 6% 58%;
+    --accent: 195 10% 14%;
+    --accent-foreground: 75 20% 93%;
+    --destructive: 0 63% 45%;
     --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 18%;
-    --input: 0 0% 18%;
-    --ring: 152 76% 45%;
+    --border: 195 12% 16%;
+    --input: 195 12% 18%;
+    --ring: 77 100% 62%;
+    --purple: 262 100% 77%;
   }
 }
 
@@ -53,9 +57,28 @@
   * {
     @apply border-border;
   }
+  html {
+    scroll-behavior: smooth;
+  }
   body {
     @apply bg-background text-foreground;
     font-feature-settings: "rlig" 1, "calt" 1;
+    /* Soft lime bloom at the very top, like the mockup. Pure CSS, no image
+       request, and it never blocks paint. */
+    background-image: radial-gradient(
+      900px 480px at 50% -220px,
+      hsl(var(--primary) / 0.18),
+      transparent 70%
+    );
+    background-repeat: no-repeat;
+  }
+  ::selection {
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+  }
+  :focus-visible {
+    outline: 2px solid hsl(var(--primary));
+    outline-offset: 2px;
   }
 }
 
@@ -67,14 +90,101 @@
 
 @layer components {
   .container-narrow {
-    @apply mx-auto max-w-7xl px-4 sm:px-6 lg:px-8;
+    @apply mx-auto w-full max-w-[1180px] px-5 sm:px-6 lg:px-8;
+  }
+
+  /* ---- Neon-brutalist shared pieces ----------------------------------- */
+
+  /* Faint blueprint grid behind the whole page. Fixed + negative z-index so
+     it never scrolls, never affects layout and costs one paint. */
+  .hc-bg {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image: linear-gradient(
+        rgba(255, 255, 255, 0.035) 1px,
+        transparent 1px
+      ),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+    background-size: 56px 56px;
+    -webkit-mask-image: radial-gradient(
+      ellipse 80% 55% at 50% 0%,
+      #000 20%,
+      transparent 78%
+    );
+    mask-image: radial-gradient(
+      ellipse 80% 55% at 50% 0%,
+      #000 20%,
+      transparent 78%
+    );
+    opacity: 0.55;
+  }
+
+  /* Mono eyebrow / section label: "// FEATURED". */
+  .hc-label {
+    font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular,
+      Menlo, monospace;
+    font-size: 10px;
+    line-height: 1;
+    font-weight: 700;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: hsl(var(--primary));
+  }
+
+  /* Display heading — tight, uppercase, heavy. */
+  .hc-display {
+    font-weight: 850;
+    letter-spacing: -0.04em;
+    line-height: 0.95;
+    text-transform: uppercase;
+    text-wrap: balance;
+  }
+
+  /* Panel with a 2px accent border and a hard offset shadow. */
+  .hc-panel {
+    border: 2px solid hsl(var(--primary) / 0.4);
+    border-radius: 18px;
+    background: hsl(var(--card));
+    box-shadow: 8px 8px 0 hsl(var(--primary) / 0.14);
+  }
+
+  /* Sticker tag: lime block, slightly rotated, black hard shadow. */
+  .hc-sticker {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: 2px solid hsl(var(--background));
+    border-radius: 4px;
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    padding: 5px 9px;
+    font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular,
+      Menlo, monospace;
+    font-size: 9.5px;
+    line-height: 1;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    transform: rotate(-1.6deg);
+    box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55);
+  }
+
+  /* Inline keyword highlight used in the hero headline. */
+  .hc-hl {
+    color: hsl(var(--primary));
+    text-shadow: 0 0 48px hsl(var(--primary) / 0.45);
+  }
+  .hc-ul {
+    box-shadow: inset 0 -0.13em 0 hsl(var(--primary) / 0.85);
   }
 
   /* ---- Animated hero terminal ----------------------------------------- */
   .hc-terminal {
     background-image: radial-gradient(
       120% 120% at 50% 0%,
-      hsl(152 76% 45% / 0.1) 0%,
+      hsl(var(--primary) / 0.1) 0%,
       transparent 60%
     );
   }
@@ -104,7 +214,7 @@
     background: linear-gradient(
       100deg,
       transparent 40%,
-      rgba(52, 211, 153, 0.06) 50%,
+      hsl(var(--primary) / 0.07) 50%,
       transparent 60%
     );
     background-size: 220% 100%;
@@ -122,11 +232,11 @@
   }
 
   .hc-glow-green {
-    text-shadow: 0 0 6px rgba(52, 211, 153, 0.45);
+    text-shadow: 0 0 6px hsl(var(--primary) / 0.45);
   }
 
   .hc-glow-cyan {
-    text-shadow: 0 0 6px rgba(103, 232, 249, 0.35);
+    text-shadow: 0 0 6px rgba(181, 140, 255, 0.42);
   }
 
   .hc-glow-amber {
@@ -167,7 +277,7 @@
   .bolt-chip:hover {
     border-color: hsl(var(--primary) / 0.5);
     background-color: hsl(var(--primary) / 0.08);
-    color: #34d399;
+    color: hsl(var(--primary));
   }
 
   .bolt-msg {
@@ -179,7 +289,7 @@
     width: 6px;
     height: 6px;
     border-radius: 9999px;
-    background: #34d399;
+    background: hsl(var(--primary));
     animation: bolt-bounce 1.2s infinite ease-in-out;
   }
   .bolt-dot:nth-child(2) {
@@ -200,7 +310,7 @@
   }
 
   .bolt-bubble a {
-    color: #34d399;
+    color: hsl(var(--primary));
     text-decoration: underline;
     text-underline-offset: 2px;
     word-break: break-all;
@@ -236,7 +346,7 @@
     font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 14px;
     line-height: 1;
-    color: #34d399;
+    color: hsl(var(--primary));
     user-select: none;
   }
 
@@ -254,7 +364,7 @@
   .hc-404-glow {
     background:
       radial-gradient(48% 46% at 50% 38%, hsl(var(--primary) / 0.16), transparent 72%),
-      radial-gradient(30% 26% at 78% 70%, rgba(56, 189, 248, 0.08), transparent 70%);
+      radial-gradient(30% 26% at 78% 70%, hsl(var(--purple) / 0.10), transparent 70%);
   }
 
   /* Layered chromatic-aberration glitch. The two pseudo elements repeat the
@@ -276,14 +386,14 @@
   }
 
   .hc-glitch::before {
-    color: #34d399;
+    color: hsl(var(--primary));
     transform: translateX(-3px);
     clip-path: inset(12% 0 58% 0);
     animation: hc-glitch-a 4.5s steps(1, end) infinite;
   }
 
   .hc-glitch::after {
-    color: #38bdf8;
+    color: hsl(var(--purple));
     transform: translateX(3px);
     clip-path: inset(62% 0 8% 0);
     animation: hc-glitch-b 5.2s steps(1, end) infinite;

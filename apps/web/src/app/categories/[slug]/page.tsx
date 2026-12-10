@@ -113,26 +113,35 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   return (
     <div className="min-h-screen">
       {/* Category Header */}
-      <header className="py-12 lg:py-16 border-b" style={{ backgroundColor: `${category.color}10` }}>
+      <header className="pb-8 pt-10 lg:pt-14">
         <div className="container-narrow">
-          <Link href="/categories" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors mb-6">
+          <Link
+            href="/categories"
+            className="mb-6 inline-flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-primary"
+          >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             All Categories
           </Link>
-          <div className="flex items-center gap-4 mb-4">
+          <div className="flex items-center gap-4">
             <div
-              className="w-14 h-14 rounded-xl flex items-center justify-center"
-              style={{ backgroundColor: `${category.color}20` }}
+              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border-2"
+              style={{
+                backgroundColor: `${category.color}20`,
+                borderColor: `${category.color}55`,
+              }}
             >
               <CategoryIcon icon={category.icon} className="h-7 w-7" style={{ color: category.color }} />
             </div>
-            <div>
-              <h1 className="text-3xl sm:text-4xl font-bold">{category.name}</h1>
-              <p className="text-muted-foreground mt-1">{category.description || `${posts.length} articles in this category`}</p>
+            <div className="min-w-0">
+              <span className="hc-label">// Category</span>
+              <h1 className="hc-display mt-1 text-3xl sm:text-4xl">{category.name}</h1>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary" className="gap-1">
+          <p className="mt-4 max-w-2xl text-muted-foreground">
+            {category.description || `${posts.length} articles in this category`}
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Badge variant="brand" className="gap-1">
               {posts.length} {posts.length === 1 ? 'article' : 'articles'}
             </Badge>
           </div>
@@ -161,7 +170,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                 {pageNum > 1 && (
                   <Link
                     href={`/categories/${slug}?sort=${sort}&page=${pageNum - 1}`}
-                    className="px-3 py-2 border rounded-md hover:bg-accent transition-colors"
+                    className="rounded-lg border border-border px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-[0.1em] transition-colors hover:border-primary hover:text-primary"
                     aria-label="Previous page"
                   >
                     Previous
@@ -172,10 +181,10 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                     <Link
                       key={p}
                       href={`/categories/${slug}?sort=${sort}&page=${p}`}
-                      className={`px-3 py-2 rounded-md text-sm transition-colors ${
+                      className={`rounded-lg px-3 py-2 font-mono text-xs font-bold transition-colors ${
                         p === pageNum
                           ? 'bg-primary text-primary-foreground'
-                          : 'hover:bg-accent'
+                          : 'border border-transparent hover:border-primary/40 hover:text-primary'
                       }`}
                       aria-label={p === pageNum ? `Page ${p}, current` : `Page ${p}`}
                       aria-current={p === pageNum ? 'page' : undefined}
@@ -187,7 +196,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                 {pageNum < totalPages && (
                   <Link
                     href={`/categories/${slug}?sort=${sort}&page=${pageNum + 1}`}
-                    className="px-3 py-2 border rounded-md hover:bg-accent transition-colors"
+                    className="rounded-lg border border-border px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-[0.1em] transition-colors hover:border-primary hover:text-primary"
                     aria-label="Next page"
                   >
                     Next
@@ -203,14 +212,14 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
               <path d="M10 13V9" />
               <path d="M10 17h.01" />
             </svg>
-            <h2 className="text-xl font-semibold mb-2">No articles found</h2>
+            <h2 className="hc-display mb-2 text-xl">No articles found</h2>
             <p className="text-muted-foreground">There are no articles in this category yet.</p>
           </div>
         )}
 
         {/* Other Categories */}
         <section className="mt-16" aria-labelledby="other-categories-heading">
-          <h2 id="other-categories-heading" className="text-2xl font-bold mb-6">Explore Other Categories</h2>
+          <h2 id="other-categories-heading" className="hc-display mb-6 text-2xl">Explore Other Categories</h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {categories
               .filter(c => c.slug !== slug)

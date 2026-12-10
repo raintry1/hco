@@ -82,8 +82,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#030303' },
+    { media: '(prefers-color-scheme: light)', color: '#07090B' },
+    { media: '(prefers-color-scheme: dark)', color: '#07090B' },
   ],
   width: 'device-width',
   initialScale: 1,
@@ -101,6 +101,8 @@ export default function RootLayout({
         <link rel="preconnect" href="https://images.unsplash.com" />
       </head>
       <body className="min-h-screen flex flex-col bg-background text-foreground antialiased">
+        {/* Fixed ambient grid (pure CSS, painted once, behind all content). */}
+        <div className="hc-bg" aria-hidden="true" />
         <Header />
         <main className="flex-1">{children}</main>
         <Footer />

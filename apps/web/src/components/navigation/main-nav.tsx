@@ -29,10 +29,10 @@ export function MainNav() {
           key={item.href}
           href={item.href}
           className={cn(
-            'px-3 py-2 rounded-md text-sm font-medium transition-colors',
-            'hover:bg-accent hover:text-accent-foreground',
+            'rounded-full px-3 py-2 text-[12.5px] font-medium transition-colors',
+            'hover:bg-white/[0.06] hover:text-foreground',
             pathname === item.href
-              ? 'bg-accent text-accent-foreground'
+              ? 'bg-primary/10 text-primary'
               : 'text-muted-foreground'
           )}
           aria-current={pathname === item.href ? 'page' : undefined}
@@ -55,11 +55,10 @@ export function MobileNav({ onNavigate }: { onNavigate?: () => void }) {
           href={item.href}
           onClick={onNavigate}
           className={cn(
-            'block w-full px-4 py-3 rounded-md text-base font-medium transition-colors',
-            'hover:bg-accent hover:text-accent-foreground',
+            'block w-full rounded-xl border px-4 py-3 text-base font-semibold transition-colors',
             pathname === item.href
-              ? 'bg-accent text-accent-foreground'
-              : 'text-muted-foreground'
+              ? 'border-primary/40 bg-primary/10 text-primary'
+              : 'border-transparent text-muted-foreground hover:bg-accent hover:text-foreground'
           )}
           aria-current={pathname === item.href ? 'page' : undefined}
         >

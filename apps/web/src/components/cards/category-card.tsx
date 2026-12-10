@@ -1,9 +1,6 @@
-'use client';
-
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { Category } from '@hco/shared';
-import { Card, CardContent } from '@/components/ui/card';
 import { CategoryIcon } from '@/components/cards/category-icon';
 
 interface CategoryCardProps {
@@ -11,65 +8,67 @@ interface CategoryCardProps {
   variant?: 'default' | 'compact';
 }
 
+const FALLBACK = '#C6FF3B';
+
 export function CategoryCard({ category, variant = 'default' }: CategoryCardProps) {
   const isCompact = variant === 'compact';
+  const color = category.color || FALLBACK;
 
   return (
     <Link
       href={`/categories/${category.slug}`}
       className={cn(
         'group',
-        isCompact ? 'flex items-center gap-3 p-3' : 'block'
+        isCompact
+          ? 'flex items-center gap-3 rounded-xl border border-border px-4 py-3 transition-colors hover:border-primary/60 hover:bg-primary/[0.04]'
+          : 'block'
       )}
       aria-label={`Browse ${category.name} articles`}
     >
-      <Card className={cn('h-full transition-all hover:shadow-md', isCompact ? 'flex items-center p-0' : '')}>
-        <CardContent className={cn('pt-6', isCompact ? 'p-4' : 'p-6')}>
-          {!isCompact && (
-            <div
-              className="w-12 h-12 rounded-lg flex items-center justify-center mb-4"
-              style={{ backgroundColor: `${category.color ?? '#10b981'}20` }}
+      {isCompact ? (
+        <>
+          <span
+            className="flex h-9 w-9 flex-none items-center justify-center rounded-lg"
+            style={{ backgroundColor: `${color}20` }}
+            aria-hidden="true"
+          >
+            <CategoryIcon icon={category.icon} className="h-4 w-4" style={{ color }} />
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-semibold">{category.name}</span>
+            {category.postCount !== undefined && (
+              <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground">
+                {category.postCount} posts
+              </span>
+            )}
+          </span>
+        </>
+      ) : (
+        <div className="flex h-full flex-col rounded-2xl border-2 border-primary/25 bg-card p-5 shadow-brutal-sm transition-all group-hover:-translate-x-0.5 group-hover:-translate-y-0.5 group-hover:border-primary group-hover:shadow-brutal">
+          <div className="mb-4 flex items-start justify-between gap-2">
+            <span
+              className="flex h-11 w-11 items-center justify-center rounded-xl"
+              style={{ backgroundColor: `${color}20` }}
               aria-hidden="true"
             >
-              <CategoryIcon
-                icon={category.icon}
-                className="h-6 w-6"
-                style={{ color: category.color ?? '#10b981' }}
-              />
-            </div>
-          )}
-          <div className={cn('flex items-center gap-3', !isCompact && 'flex-col text-center')}>
-            {isCompact && (
-              <div
-                className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
-                style={{ backgroundColor: `${category.color ?? '#10b981'}20` }}
-                aria-hidden="true"
-              >
-                <CategoryIcon
-                  icon={category.icon}
-                  className="h-5 w-5"
-                  style={{ color: category.color ?? '#10b981' }}
-                />
-              </div>
+              <CategoryIcon icon={category.icon} className="h-5 w-5" style={{ color }} />
+            </span>
+            {category.postCount !== undefined && (
+              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-primary">
+                {category.postCount} posts
+              </span>
             )}
-            <div>
-              <h3 className={cn('font-semibold', !isCompact ? 'text-lg' : 'text-base')}>
-                {category.name}
-              </h3>
-              {category.description && (
-                <p className={cn('text-muted-foreground text-sm mt-1', isCompact ? 'hidden sm:block' : '')}>
-                  {category.description}
-                </p>
-              )}
-              {category.postCount !== undefined && (
-                <div className={cn('flex items-center gap-2 mt-2 text-sm text-muted-foreground', isCompact && 'mt-1')}>
-                  <span>{category.postCount} posts</span>
-                </div>
-              )}
-            </div>
           </div>
-        </CardContent>
-      </Card>
+          <h3 className="text-lg font-extrabold leading-snug tracking-tight group-hover:text-primary">
+            {category.name}
+          </h3>
+          {category.description && (
+            <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
+              {category.description}
+            </p>
+          )}
+        </div>
+      )}
     </Link>
   );
 }

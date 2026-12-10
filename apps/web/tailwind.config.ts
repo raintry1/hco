@@ -54,7 +54,18 @@ const config: Config = {
             light: '#27272a',
             lighter: '#3f3f46',
           },
+          /* Neon-brutalist accents (direction G). */
+          lime: '#C6FF3B',
+          purple: '#B58CFF',
+          ink: '#07090B',
+          panel: '#0B1013',
         },
+      },
+      boxShadow: {
+        brutal: '8px 8px 0 rgba(198,255,59,0.14)',
+        'brutal-sm': '4px 4px 0 rgba(198,255,59,0.16)',
+        'brutal-purple': '10px 10px 0 #B58CFF',
+        glow: '0 12px 44px -22px rgba(0,0,0,1), 0 0 26px -16px rgba(198,255,59,0.8)',
       },
       borderRadius: {
         lg: 'var(--radius)',

@@ -32,11 +32,9 @@ export function MobileMenu() {
   }, []);
 
   // The dialog is portaled to <body> so it is a true viewport-level overlay.
-  // Rendered inside the sticky <header> — which carries `backdrop-blur` — a
-  // `position: fixed` child would resolve against the header, because a
-  // non-none backdrop-filter makes it a containing block, and the menu would
-  // be clipped to the header's ~64px strip. Portaling keeps the overlay
-  // independent of every ancestor layout/stacking/overflow constraint.
+  // Portaling keeps it independent of every ancestor layout/stacking/overflow
+  // constraint (the sticky header, its pill wrapper, and their transforms),
+  // so the menu is never clipped to the header strip.
   const overlay =
     isOpen && typeof document !== 'undefined'
       ? createPortal(

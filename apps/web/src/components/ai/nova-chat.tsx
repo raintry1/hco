@@ -225,15 +225,15 @@ export function NovaChat() {
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col">
-      <Card className="relative flex h-[min(78vh,760px)] flex-col overflow-hidden rounded-xl border-border shadow-2xl shadow-emerald-500/5">
+      <Card className="relative flex h-[min(78vh,760px)] flex-col overflow-hidden rounded-xl border-border shadow-2xl shadow-primary/5">
         <div className="hc-chat-grid pointer-events-none absolute inset-0" aria-hidden="true" />
 
         {/* Header */}
         <div className="relative flex items-center gap-3 border-b border-border bg-card/85 p-4 backdrop-blur sm:px-5">
           <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-primary/40 bg-primary/10">
-            <Bot className="h-5 w-5 text-emerald-300" aria-hidden="true" />
+            <Bot className="h-5 w-5 text-primary" aria-hidden="true" />
             <span
-              className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-card bg-emerald-400"
+              className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-card bg-primary"
               aria-hidden="true"
             />
           </div>
@@ -245,14 +245,14 @@ export function NovaChat() {
                 {NOVA.identity}
               </span>
             </div>
-            <p className="hc-chat-kicker mt-1 truncate text-emerald-400/80">
+            <p className="hc-chat-kicker mt-1 truncate text-primary">
               english · hindi support
             </p>
           </div>
 
           <div className="flex items-center gap-2">
             <span className="hidden items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2 py-1 font-mono text-[10px] text-muted-foreground sm:flex">
-              <ShieldCheck className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+              <ShieldCheck className="h-3 w-3 text-primary" aria-hidden="true" />
               session · this device
             </span>
             <Button
@@ -278,9 +278,9 @@ export function NovaChat() {
               type="button"
               onClick={() => void ask(starter)}
               disabled={busy}
-              className="shrink-0 rounded-md border border-border bg-background/60 px-2.5 py-1.5 font-mono text-[11px] text-muted-foreground transition-colors hover:border-primary/40 hover:text-emerald-300 disabled:opacity-50"
+              className="shrink-0 rounded-md border border-border bg-background/60 px-2.5 py-1.5 font-mono text-[11px] text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary disabled:opacity-50"
             >
-              <span className="mr-1 text-emerald-400/70" aria-hidden="true">
+              <span className="mr-1 text-primary/70" aria-hidden="true">
                 ?
               </span>
               {starter}
@@ -400,7 +400,7 @@ function MessageBubble({
           'you'
         ) : (
           <>
-            <Bot className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+            <Bot className="h-3 w-3 text-primary" aria-hidden="true" />
             nova
           </>
         )}

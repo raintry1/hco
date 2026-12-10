@@ -182,7 +182,7 @@ export function ArticleContent({
   format = 'markdown',
   className,
 }: ArticleContentProps) {
-  const proseClass = cn('prose-emerald', className);
+  const proseClass = className;
 
   if (format === 'text') {
     return (
@@ -243,8 +243,8 @@ h3 { font-size: 1.25rem; }
 h4, h5, h6 { font-size: 1.125rem; }
 h1:first-child, h2:first-child, h3:first-child, h4:first-child { margin-top: 0; }
 p { margin: 1.25rem 0; }
-a { color: #34d399; text-decoration: underline; text-underline-offset: 2px; }
-a:hover { color: #6ee7b7; }
+a { color: #C6FF3B; text-decoration: underline; text-underline-offset: 2px; }
+a:hover { color: #DBFF7A; }
 strong { font-weight: 600; color: #fafafa; }
 ul, ol { margin: 1.25rem 0; padding-left: 1.5rem; }
 ul { list-style: disc; }
@@ -253,7 +253,7 @@ li { margin: 0.5rem 0; }
 blockquote {
   margin: 1.5rem 0;
   padding: 0.25rem 0 0.25rem 1rem;
-  border-left: 3px solid #34d399;
+  border-left: 3px solid #C6FF3B;
   color: #a3a3a3;
   font-style: italic;
 }
@@ -271,7 +271,7 @@ pre {
   overflow-x: auto;
   border: 1px solid #2a2a2a;
   border-radius: 8px;
-  background: #0f0f0f;
+  background: #0B1013;
 }
 pre code { padding: 0; border: 0; background: none; font-size: 0.875rem; }
 img, video, iframe { max-width: 100%; }

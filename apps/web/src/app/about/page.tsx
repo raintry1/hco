@@ -37,22 +37,23 @@ export default async function AboutPage() {
   return (
     <div className="min-h-screen">
       {/* Hero */}
-      <section className="py-20 lg:py-32 border-b" style={{ backgroundColor: 'hsl(var(--muted) / 0.3)' }}>
+      <section className="pb-10 pt-14 lg:pt-20">
         <div className="container-narrow">
-          <div className="max-w-3xl mx-auto text-center">
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 text-primary text-sm font-medium mb-6">
+          <div className="mx-auto max-w-3xl">
+            <span className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-white/[0.03] px-3.5 py-2 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+              <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" />
               Cybersecurity &amp; developer community
-            </div>
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-balance mb-6">
+            </span>
+            <h1 className="hc-display mt-6 text-4xl text-balance sm:text-5xl lg:text-6xl">
               About Hackers Colony
             </h1>
-            <p className="text-lg sm:text-xl text-muted-foreground mb-8 max-w-2xl mx-auto text-balance">
+            <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted-foreground sm:text-xl">
               We&apos;re a global community of developers, security researchers, and cybersecurity enthusiasts 
               dedicated to sharing knowledge, discovering vulnerabilities, and building a more secure digital world.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
               <Link href="/login">
-                <Button size="lg" className="gap-2 w-full sm:w-auto">
+                <Button size="lg" className="w-full gap-2 sm:w-auto">
                   Join the Community
                   <ArrowRight className="h-4 w-4" />
                 </Button>
@@ -73,7 +74,8 @@ export default async function AboutPage() {
         <div className="container-narrow">
           <div className="grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
             <div>
-              <h2 className="text-3xl sm:text-4xl font-bold mb-6">Our Mission</h2>
+              <span className="hc-label">// Mission</span>
+              <h2 className="hc-display mb-6 mt-2 text-3xl sm:text-4xl">Our Mission</h2>
               <div className="space-y-4 text-lg text-muted-foreground">
                 <p>
                   The cybersecurity landscape is vast and constantly evolving. New vulnerabilities emerge daily, 
@@ -89,8 +91,8 @@ export default async function AboutPage() {
               </div>
             </div>
             <div className="relative">
-              <div className="aspect-square rounded-2xl overflow-hidden border bg-muted/40">
-                <div className="h-full flex items-center justify-center">
+              <div className="aspect-square overflow-hidden rounded-2xl border-2 border-primary/30 bg-card shadow-brutal">
+                <div className="flex h-full items-center justify-center">
                   <Globe className="h-32 w-32 text-primary/30" aria-hidden="true" />
                 </div>
               </div>
@@ -103,7 +105,8 @@ export default async function AboutPage() {
       <section className="py-20 lg:py-28" style={{ backgroundColor: 'hsl(var(--muted) / 0.3)' }}>
         <div className="container-narrow">
           <div className="text-center max-w-2xl mx-auto mb-16">
-            <h2 className="text-3xl sm:text-4xl font-bold mb-4">Our Values</h2>
+            <span className="hc-label">// Values</span>
+            <h2 className="hc-display mb-4 mt-2 text-3xl sm:text-4xl">Our Values</h2>
             <p className="text-muted-foreground text-lg">
               These principles guide everything we do, from the articles we publish to the community we build.
             </p>
@@ -115,7 +118,7 @@ export default async function AboutPage() {
                   <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center mb-4">
                     <value.icon className="h-6 w-6 text-primary" />
                   </div>
-                  <h3 className="text-xl font-semibold mb-2">{value.title}</h3>
+                  <h3 className="mb-2 text-xl font-extrabold tracking-tight">{value.title}</h3>
                   <p className="text-muted-foreground">{value.description}</p>
                 </CardContent>
               </Card>
@@ -128,7 +131,8 @@ export default async function AboutPage() {
       <section className="py-20 lg:py-28">
         <div className="container-narrow">
           <div className="text-center max-w-2xl mx-auto mb-16">
-            <h2 className="text-3xl sm:text-4xl font-bold mb-4">What We Cover</h2>
+            <span className="hc-label">// Topics</span>
+            <h2 className="hc-display mb-4 mt-2 text-3xl sm:text-4xl">What We Cover</h2>
             <p className="text-muted-foreground text-lg">
               From web application security to cryptography, reverse engineering to DevSecOps.
             </p>
@@ -138,7 +142,7 @@ export default async function AboutPage() {
               <Link
                 key={category.id}
                 href={`/categories/${category.slug}`}
-                className="group rounded-xl border p-6 text-center transition-colors hover:border-primary/50"
+                className="group rounded-2xl border-2 border-primary/20 bg-card p-6 text-center transition-all hover:-translate-y-0.5 hover:border-primary hover:shadow-brutal-sm"
               >
                 <div
                   className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl"
@@ -150,7 +154,7 @@ export default async function AboutPage() {
                     style={{ color: category.color ?? '#10b981' }}
                   />
                 </div>
-                <h3 className="font-semibold transition-colors group-hover:text-primary">
+                <h3 className="font-bold transition-colors group-hover:text-primary">
                   {category.name}
                 </h3>
               </Link>
@@ -163,7 +167,8 @@ export default async function AboutPage() {
       <section className="py-20 lg:py-28" style={{ backgroundColor: 'hsl(var(--muted) / 0.3)' }}>
         <div className="container-narrow">
           <div className="text-center max-w-2xl mx-auto mb-16">
-            <h2 className="text-3xl sm:text-4xl font-bold mb-4">Core Team</h2>
+            <span className="hc-label">// Team</span>
+            <h2 className="hc-display mb-4 mt-2 text-3xl sm:text-4xl">Core Team</h2>
             <p className="text-muted-foreground text-lg">
               Meet the people behind Hackers Colony.
             </p>
@@ -193,7 +198,7 @@ export default async function AboutPage() {
         <div className="container-narrow">
           <Card className="border-primary/20">
             <CardContent className="p-8 lg:p-12 text-center">
-              <h2 className="text-3xl lg:text-4xl font-bold mb-4">Ready to Join?</h2>
+              <h2 className="hc-display mb-4 text-3xl lg:text-4xl">Ready to Join?</h2>
               <p className="text-muted-foreground text-lg mb-8 max-w-2xl mx-auto">
                 Whether you&apos;re a seasoned researcher or just starting your security journey, 
                 there&apos;s a place for you in our community.

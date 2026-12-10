@@ -31,10 +31,11 @@ export default async function CategoriesPage() {
   return (
     <div className="min-h-screen">
       {/* Page header */}
-      <header className="border-b bg-card">
-        <div className="container-narrow py-12 lg:py-16 text-center">
-          <h1 className="text-3xl sm:text-4xl font-bold">Browse Categories</h1>
-          <p className="text-muted-foreground mt-2 max-w-2xl mx-auto">
+      <header className="pb-8 pt-10 lg:pt-14">
+        <div className="container-narrow">
+          <span className="hc-label">// Index</span>
+          <h1 className="hc-display mt-2 text-3xl sm:text-4xl">Browse Categories</h1>
+          <p className="mt-3 max-w-2xl text-muted-foreground">
             Explore every topic the Hackers Colony community writes about — from web
             security and cryptography to careers in cybersecurity.
           </p>
@@ -42,7 +43,7 @@ export default async function CategoriesPage() {
       </header>
 
       {/* Category grid */}
-      <div className="container-narrow py-12 lg:py-16">
+      <div className="container-narrow pb-12">
         {categories.length > 0 ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {categories.map((category) => (

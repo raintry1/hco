@@ -65,7 +65,7 @@ const MOTTO = 'Learn. Hack. Build. Grow. Together.';
 // Theme-aligned palette: the prompt, the typed command and the output are three
 // clearly different colors, with a few tasteful accents on top.
 const PROMPT_COLOR = 'text-cyan-300 hc-glow-cyan';
-const COMMAND_COLOR = 'text-emerald-400 hc-glow-green';
+const COMMAND_COLOR = 'text-primary hc-glow-green';
 const OUTPUT_COLOR = 'text-zinc-300';
 const MUTED_COLOR = 'text-zinc-500';
 const NOVA_COLOR = 'text-violet-300';

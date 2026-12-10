@@ -15,10 +15,13 @@ export const metadata: Metadata = {
 export default function LoginPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center py-12 px-4" style={{ backgroundColor: 'hsl(var(--muted) / 0.3)' }}>
+      <div className="flex min-h-screen items-center justify-center px-4 py-12">
         <div className="w-full max-w-md">
-          <div className="flex items-center justify-center mb-8">
-            <span className="text-2xl font-bold tracking-tight text-foreground">
+          <div className="mb-8 flex items-center justify-center gap-2.5">
+            <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary font-mono text-sm font-black text-primary-foreground">
+              H
+            </span>
+            <span className="text-xl font-extrabold tracking-tight text-foreground">
               Hackers Colony
             </span>
           </div>

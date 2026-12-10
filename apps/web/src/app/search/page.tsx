@@ -97,10 +97,11 @@ export default function SearchPage() {
   return (
     <div className="min-h-screen">
       {/* Search Header */}
-      <header className="border-b bg-card">
-        <div className="container-narrow py-8">
-          <div className="max-w-3xl mx-auto">
-            <h1 className="text-3xl font-bold mb-6 text-center">Search</h1>
+      <header>
+        <div className="container-narrow pb-8 pt-10 lg:pt-14">
+          <div className="mx-auto max-w-3xl">
+            <span className="hc-label">// Search</span>
+            <h1 className="hc-display mb-6 mt-2 text-3xl sm:text-4xl">Search</h1>
             
             <div className="relative">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" aria-hidden="true" />
@@ -110,7 +111,7 @@ export default function SearchPage() {
                 placeholder="Search articles, authors, topics..."
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                className="pl-12 pr-12 py-3 text-lg"
+                className="rounded-xl border-primary/25 bg-card py-3 pl-12 pr-12 text-base focus-visible:border-primary"
                 autoFocus
                 aria-label="Search articles"
                 autoComplete="off"
@@ -155,7 +156,7 @@ export default function SearchPage() {
                       <select
                         value={selectedCategory || ''}
                         onChange={(e) => setSelectedCategory(e.target.value || null)}
-                        className="px-3 py-1.5 border rounded-md bg-background text-sm"
+                        className="rounded-lg border border-primary/25 bg-background px-3 py-1.5 text-sm"
                         aria-label="Filter by category"
                       >
                         <option value="">All Categories</option>
@@ -169,7 +170,7 @@ export default function SearchPage() {
                       <select
                         value={selectedTag || ''}
                         onChange={(e) => setSelectedTag(e.target.value || null)}
-                        className="px-3 py-1.5 border rounded-md bg-background text-sm"
+                        className="rounded-lg border border-primary/25 bg-background px-3 py-1.5 text-sm"
                         aria-label="Filter by tag"
                       >
                         <option value="">All Tags</option>
@@ -208,7 +209,7 @@ export default function SearchPage() {
               <>
                 {/* Related Searches */}
                 <Separator className="mb-8" />
-                <h2 className="text-xl font-semibold mb-4">Related Searches</h2>
+                <h2 className="hc-display mb-4 text-xl">Related Searches</h2>
                 <div className="flex flex-wrap gap-2">
                   {['security', 'vulnerability', 'tutorial', 'career', 'tools', 'CTF'].map((term) => (
                     <Button
@@ -230,7 +231,7 @@ export default function SearchPage() {
               <circle cx="11" cy="11" r="8" />
               <path d="M21 21l-4.35-4.35" />
             </svg>
-            <h2 className="text-xl font-semibold mb-2">No results found</h2>
+            <h2 className="hc-display mb-2 text-xl">No results found</h2>
             <p className="text-muted-foreground mb-6">
               We couldn&apos;t find any articles matching &ldquo;{query}&rdquo;.
             </p>
@@ -246,7 +247,7 @@ export default function SearchPage() {
         ) : (
           <div className="text-center py-16">
             <Search className="h-16 w-16 mx-auto text-muted-foreground/50 mb-4" aria-hidden="true" />
-            <h2 className="text-xl font-semibold mb-2">Search articles, authors, and topics</h2>
+            <h2 className="hc-display mb-2 text-xl">Search articles, authors, and topics</h2>
             <p className="text-muted-foreground mb-8 max-w-md mx-auto">
               Find the latest security research, tutorials, and career advice from the Hackers Colony community.
             </p>
@@ -267,7 +268,7 @@ export default function SearchPage() {
 
             {/* Popular Categories */}
             <div className="max-w-2xl mx-auto">
-              <h3 className="text-sm font-semibold text-muted-foreground mb-4">Popular Categories</h3>
+              <h3 className="hc-label mb-4">Popular Categories</h3>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {[
                   { name: 'Web Security', slug: 'web-security' },
@@ -278,7 +279,7 @@ export default function SearchPage() {
                   <Link
                     key={cat.slug}
                     href={`/categories/${cat.slug}`}
-                    className="p-4 border rounded-lg hover:border-primary/50 transition-colors text-left"
+                    className="rounded-xl border-2 border-primary/20 bg-card p-4 text-left transition-all hover:-translate-y-0.5 hover:border-primary hover:shadow-brutal-sm"
                   >
                     <p className="font-medium">{cat.name}</p>
                   </Link>

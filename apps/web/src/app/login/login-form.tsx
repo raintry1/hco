@@ -62,24 +62,27 @@ export function LoginForm() {
     error || (errorParam ? (ERROR_MESSAGES[errorParam] ?? ERROR_MESSAGES.callback) : '');
 
   return (
-    <div className="min-h-screen flex items-center justify-center py-12 px-4" style={{ backgroundColor: 'hsl(var(--muted) / 0.3)' }}>
+    <div className="flex min-h-screen items-center justify-center px-4 py-14">
       <div className="w-full max-w-md">
-        <Link href="/" className="flex items-center justify-center mb-8" aria-label="Hackers Colony — Home">
-          <span className="text-2xl font-bold tracking-tight text-foreground">
+        <Link href="/" className="mb-8 flex items-center justify-center gap-2.5" aria-label="Hackers Colony — Home">
+          <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary font-mono text-sm font-black text-primary-foreground shadow-[0_0_18px_rgba(198,255,59,0.5)]">
+            H
+          </span>
+          <span className="text-xl font-extrabold tracking-tight text-foreground">
             Hackers Colony
           </span>
         </Link>
 
-        <Card>
+        <Card className="bg-card/90">
           <CardHeader className="text-center">
-            <CardTitle className="text-2xl">Welcome Back</CardTitle>
+            <CardTitle className="hc-display text-2xl">Welcome Back</CardTitle>
             <CardDescription>
               Sign in with Google to access your profile and join the community
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
             {displayError && (
-              <div className="flex items-center gap-2 p-3 rounded-md bg-destructive/10 border border-destructive/20 text-destructive text-sm" role="alert">
+              <div className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive" role="alert">
                 <AlertCircle className="h-4 w-4 flex-shrink-0" />
                 {displayError}
               </div>
