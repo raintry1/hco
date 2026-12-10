@@ -33,7 +33,10 @@ const shared = {
   exec_mode: 'cluster',
   instances: 2,
   // Restart a worker (not the app) if one instance leaks; siblings keep serving.
-  max_memory_restart: '700M',
+  // 2026-12-10: raised 700M -> 1500M. The old limit was hit under normal load
+  // (peak 774MB, both workers recycled within 30s), causing brief 502s on
+  // /api/nova. The host has 7.8GB RAM, so 1.5GB per worker is safe.
+  max_memory_restart: '1500M',
   kill_timeout: 5000,
   listen_timeout: 8000,
 };
