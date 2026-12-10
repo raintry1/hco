@@ -16,8 +16,8 @@ export function Footer() {
     Platform: [
       { label: 'Home', href: '/' },
       { label: 'Blog', href: '/blog' },
-      { label: 'Nova AI', href: '/nova' },
-      { label: 'Bolt Bot', href: '/bolt' },
+      { label: 'HiveMind', href: '/hivemind' },
+      { label: 'Scout', href: '/scout' },
       { label: 'About', href: '/about' },
       { label: 'Contact', href: '/contact' },
     ],

@@ -14,7 +14,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     published.map((post) => post.category.slug)
   );
 
-  // /nova and /bolt are intentionally absent: they still sit behind the login
+  // /hivemind and /scout are intentionally absent: they still sit behind the login
   // wall, and a sitemap must not advertise URLs that only redirect to /login.
   // Re-add them here if those pages are ever opened to anonymous readers.
   const staticRoutes = [

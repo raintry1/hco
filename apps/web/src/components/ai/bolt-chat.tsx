@@ -114,8 +114,8 @@ export function BoltChat() {
 
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <h1 className="truncate text-sm font-semibold text-foreground">Bolt</h1>
-            <span className="rounded border border-border bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+            <h1 className="truncate text-sm font-semibold text-foreground">Scout</h1>
+            <span className="hidden rounded border border-border bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline">
               v2 · rules
             </span>
           </div>
@@ -160,7 +160,7 @@ export function BoltChat() {
                 {msg.who === 'bot' ? (
                   <>
                     <Bot className="h-3 w-3 text-primary" aria-hidden="true" />
-                    bolt
+                    scout
                   </>
                 ) : (
                   <>
@@ -197,7 +197,7 @@ export function BoltChat() {
             <div className="bolt-msg flex flex-col items-start gap-1.5">
               <span className="hc-chat-kicker flex items-center gap-1.5 text-muted-foreground/70">
                 <Bot className="h-3 w-3 text-primary" aria-hidden="true" />
-                bolt
+                scout
               </span>
               <span className="flex items-center gap-2 rounded-lg border border-border border-l-2 border-l-primary/60 bg-card/95 px-4 py-3">
                 <span className="bolt-dot" />

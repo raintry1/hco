@@ -30,7 +30,7 @@ function isImageIcon(value: string): boolean {
 /**
  * Renders `categories.icon`, which can be:
  *   * a preset key (`shield`, `globe`, …)
- *   * an emoji or very short glyph (`🛰️`, `OS`)
+ *   * a short text glyph (`OS`, `RE`)
  *   * an image URL (`https://…/icon.png` or `/icons/foo.png`)
  *
  * Unknown values fall back to the preset shield, so a category never renders

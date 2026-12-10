@@ -27,11 +27,11 @@ interface Msg {
   id: number;
   role: 'user' | 'nova';
   text: string;
-  /** Set on a Nova message that failed; it can be retried. */
+  /** Set on a HiveMind message that failed; it can be retried. */
   failed?: boolean;
 }
 
-const GREETING = `Hey! I'm Nova, the ${NOVA.identity}. 🔐 Ask me anything about cybersecurity, Termux or tech — type below, or try one of the suggestions above. 😊`;
+const GREETING = `Hey! I'm HiveMind — the ${NOVA.identity}. Ask me anything about cybersecurity, Termux or tech: type below, or pick one of the suggestions above.`;
 
 let nextId = 1;
 
@@ -191,7 +191,7 @@ export function NovaChat() {
         setMessages((prev) =>
           prev.map((m) =>
             m.id === pendingId
-              ? { ...m, text: `Could not reach Nova — ${detail}`, failed: true }
+              ? { ...m, text: `Could not reach HiveMind — ${detail}`, failed: true }
               : m
           )
         );
@@ -240,7 +240,7 @@ export function NovaChat() {
 
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="truncate text-base font-semibold">Nova</h1>
+              <h1 className="truncate text-base font-semibold">HiveMind</h1>
               <span className="rounded border border-border bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
                 {NOVA.identity}
               </span>
@@ -294,7 +294,7 @@ export function NovaChat() {
           onScroll={onScroll}
           role="log"
           aria-live="polite"
-          aria-label="Chat with Nova AI"
+          aria-label="Chat with HiveMind"
           className="relative flex-1 space-y-5 overflow-y-auto p-4 sm:p-5"
         >
           {messages.map((m) => (
@@ -313,7 +313,7 @@ export function NovaChat() {
         >
           <div className="flex items-center gap-2">
             <label htmlFor="nova-input" className="sr-only">
-              Ask Nova AI
+              Ask HiveMind
             </label>
             <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-border bg-background px-3 transition focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/20">
               <span className="hc-prompt" aria-hidden="true">
@@ -324,7 +324,7 @@ export function NovaChat() {
                 ref={inputRef}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask Nova anything — SSRF, Termux, Linux, code…"
+                placeholder="Ask HiveMind anything — SSRF, Termux, Linux, code…"
                 autoComplete="off"
                 maxLength={2000}
                 className="min-w-0 flex-1 bg-transparent py-3 text-base text-foreground placeholder:text-muted-foreground focus:outline-none sm:text-sm"
@@ -360,9 +360,9 @@ export function NovaChat() {
       </Card>
 
       <p className="mt-3 text-center text-xs text-muted-foreground">
-        {NOVA.identity} can make mistakes — verify important commands in a lab first. ·{' '}
-        <Link href="/bolt" className="underline hover:text-foreground">
-          Termux tutorials? Open Bolt
+        {NOVA.name} can make mistakes — verify important commands in a lab first. ·{' '}
+        <Link href="/scout" className="underline hover:text-foreground">
+          Termux tutorials? Open Scout
         </Link>
       </p>
     </div>
@@ -401,7 +401,7 @@ function MessageBubble({
         ) : (
           <>
             <Bot className="h-3 w-3 text-primary" aria-hidden="true" />
-            nova
+            hivemind
           </>
         )}
       </span>
@@ -417,7 +417,7 @@ function MessageBubble({
           }`}
         >
           {isThinking ? (
-            <span className="inline-flex items-center gap-2" aria-label="Nova is typing">
+            <span className="inline-flex items-center gap-2" aria-label="HiveMind is typing">
               <span className="bolt-dot" />
               <span className="bolt-dot" />
               <span className="bolt-dot" />
@@ -434,7 +434,7 @@ function MessageBubble({
               type="button"
               onClick={() => void copy()}
               className="inline-flex items-center gap-1 rounded px-2 py-1 font-mono text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              aria-label="Copy Nova's answer"
+              aria-label="Copy HiveMind's answer"
             >
               {copied ? (
                 <>

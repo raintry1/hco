@@ -296,7 +296,7 @@ export function CategoriesManager() {
                 {key}
               </option>
             ))}
-            <option value="custom">Custom — emoji or image URL</option>
+            <option value="custom">Custom — short label or image URL</option>
           </select>
 
           {!isPresetIcon(state.icon) && (
@@ -305,14 +305,15 @@ export function CategoriesManager() {
               value={state.icon}
               onChange={(e) => onChange({ icon: e.target.value })}
               maxLength={500}
-              placeholder="🛰️  or  https://example.com/icon.png"
-              aria-label="Custom icon: emoji or image URL"
+              placeholder="https://example.com/icon.png  or  OSINT"
+              aria-label="Custom icon: short label or image URL"
             />
           )}
         </div>
         <p className="mt-1 text-xs text-muted-foreground">
-          Pick a preset, or choose Custom and paste an emoji or an image URL
-          (http(s):// or /path). Custom icons are shown at the category size.
+          Pick a preset, or choose Custom and paste a short label (2–4
+          letters, e.g. OSINT) or an image URL (http(s):// or /path). Custom
+          icons are shown at the category size.
         </p>
       </div>
       <div>

@@ -16,7 +16,7 @@ export interface BoltRule {
   reply: string;
 }
 
-export const BOLT_MENU = `<b>⚡ Type any command below and send. HCO Bot will instantly reply 🤖</b>
+export const BOLT_MENU = `<b>Type any command below and send. Scout will instantly reply.</b>
 
 <b>[ HCO BOT MENU ]</b>
 
@@ -144,7 +144,7 @@ export const BOLT_RULES_TEXT = `<b>Hi there 👋</b>
 
 <b>Team Hackers Colony</b> 🔥`;
 
-export const BOLT_WELCOME = `<b>⚡ Bolt is online.</b>
+export const BOLT_WELCOME = `<b>Scout is online.</b>
 
 Your shortcut to hacking tutorials — type a command and the matching video or setup appears right here.
 
@@ -154,7 +154,7 @@ Quick starts: learn hacking · termux tutorial · camera hack · bug bounty
 
 <b>Team HCO</b> 🔥`;
 
-export const BOLT_FALLBACK = `<b>🤔 Hmm, I don't recognize that command yet.</b>
+export const BOLT_FALLBACK = `<b>Hmm, I don't recognize that command yet.</b>
 
 Type <b>menu</b> to see all available commands, or try:
 • learn hacking
@@ -804,6 +804,26 @@ https://www.hackerscolonyofficial.blogspot.com`,
   },
 ];
 
+/**
+ * Emoji removal for bot replies.
+ *
+ * The rules were ported from the original standalone bot and are full of
+ * decorative emoji (⚡ 🔥 👉 …). The site draws icons instead of emoji, so the
+ * glyphs are dropped at display time — the stored copy stays untouched.
+ */
+// Surrogate pairs cover every emoji outside the BMP (the whole content is
+// English), and the explicit BMP ranges cover ⚡ ✅ ➜ style symbols.
+const EMOJI_RE =
+  /[\uD800-\uDBFF][\uDC00-\uDFFF]|[\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D\u20E3]/g;
+
+export function stripEmoji(text: string): string {
+  return text
+    .replace(EMOJI_RE, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/[ \t]+$/gm, '')
+    .replace(/\n{3,}/g, '\n\n');
+}
+
 /** Escapes everything — every reply/user string passes through this first. */
 export function escapeBoltText(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -816,7 +836,7 @@ export function escapeBoltText(text: string): string {
  * ourselves exist in the output.
  */
 export function formatBoltHtml(text: string): string {
-  let html = escapeBoltText(text);
+  let html = escapeBoltText(stripEmoji(text));
   html = html.replace(/&lt;b&gt;([\s\S]*?)&lt;\/b&gt;/g, '<strong>$1</strong>');
   html = html.replace(/\*\*([\s\S]*?)\*\*/g, '<strong>$1</strong>');
   html = html.replace(
@@ -960,7 +980,7 @@ const LEGACY_MISSES = ['no specific link available', 'Command not found'];
 
 /** The "Do you mean ..." strip shown above a fuzzy reply. */
 export function boltSuggestionStrip(keyword: string): string {
-  return `<span class="text-[11px] text-muted-foreground">🤔 Do you mean</span><span class="font-mono text-[12px] font-semibold text-primary">"${escapeBoltText(
+  return `<span class="text-[11px] text-muted-foreground">Do you mean</span><span class="font-mono text-[12px] font-semibold text-primary">"${escapeBoltText(
     keyword
   )}"</span><span class="text-[11px] text-muted-foreground">?</span>`;
 }

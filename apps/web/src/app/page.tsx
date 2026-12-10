@@ -53,17 +53,17 @@ const structuredData = {
 const features = [
   {
     icon: Sparkles,
-    title: 'Nova AI',
+    title: 'HiveMind',
     description: 'Ask anything about cybersecurity, Termux, or tech — Hinglish, Hindi or English.',
-    href: '/nova',
-    cta: 'Chat with Nova AI',
+    href: '/hivemind',
+    cta: 'Chat with HiveMind',
   },
   {
     icon: Zap,
-    title: 'Bolt Video Bot',
+    title: 'Scout',
     description: 'Video tutorials and Termux commands. Type “menu” in the bot and learn.',
-    href: '/bolt',
-    cta: 'Open Bolt Bot',
+    href: '/scout',
+    cta: 'Open Scout',
   },
   {
     icon: Newspaper,
@@ -456,23 +456,23 @@ export default async function HomePage() {
           Ask the colony
         </h2>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-          Try Nova AI for answers and Bolt for video tutorials — both open in a
+          Try HiveMind for answers and Scout for video tutorials — both open in a
           single tap.
         </p>
         <div className="mt-5">
           <p className="sr-only">
             Animated terminal playing a demo session: whoami, cat
-            /etc/hackerscolony/about, ls ~/colony, nova --ask &quot;What is
-            SSRF?&quot;, bolt --tutorial menu, echo &quot;Learn. Hack. Build.
+            /etc/hackerscolony/about, ls ~/colony, hivemind --ask &quot;What is
+            SSRF?&quot;, scout --tutorial menu, echo &quot;Learn. Hack. Build.
             Grow. Together.&quot; and exit.
           </p>
           <HeroTerminal />
           <p className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 font-mono text-xs text-muted-foreground">
-            <Link href="/nova" className="transition-colors hover:text-primary">
-              <span className="text-primary">nova-ai/</span> — ask Nova AI
+            <Link href="/hivemind" className="transition-colors hover:text-primary">
+              <span className="text-primary">hivemind/</span> — ask HiveMind
             </Link>
-            <Link href="/bolt" className="transition-colors hover:text-primary">
-              <span className="text-hco-purple">bolt-bot/</span> — video tutorials bot
+            <Link href="/scout" className="transition-colors hover:text-primary">
+              <span className="text-hco-purple">scout/</span> — video tutorials
             </Link>
           </p>
         </div>

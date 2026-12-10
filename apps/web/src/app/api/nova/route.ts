@@ -7,7 +7,7 @@ import {
   extractNovaText,
 } from '@/lib/nova-config';
 
-// Server-side proxy for Nova AI.
+// Server-side proxy for HiveMind.
 //
 // The browser only ever talks to this route: the Klyphic token is read from
 // the server-only KLYPHIC_TOKEN env var here, injected into the upstream URL,

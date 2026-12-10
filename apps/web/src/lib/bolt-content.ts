@@ -169,7 +169,7 @@ for (const mi of extractMenuItems(BOLT_MENU)) {
   const nk = normalizeKey(mi);
   if (!normalized[nk]) {
     normalized[nk] =
-      "I'm Bolt\nCommand recognized but no specific link available. Try another command.";
+      "I'm Scout\nCommand recognized but no specific link available. Try another command.";
   }
 }
 normalized[normalizeKey('menu')] = BOLT_MENU;

@@ -27,15 +27,15 @@ const SCRIPT: TerminalStep[] = [
   },
   {
     cmd: 'ls ~/colony',
-    out: ['nova-ai/  bolt-bot/  blog/  tools/  community/'],
+    out: ['hivemind/  scout/  blog/  tools/  community/'],
   },
   {
-    cmd: 'nova --ask "What is SSRF?"',
-    out: ['Nova: SSRF is when the server fetches an internal URL on your behalf.'],
+    cmd: 'hivemind --ask "What is SSRF?"',
+    out: ['HiveMind: SSRF is when the server fetches an internal URL on your behalf.'],
   },
   {
-    cmd: 'bolt --tutorial menu',
-    out: ['Bolt: Termux tutorials ready. Type "menu" to explore.'],
+    cmd: 'scout --tutorial menu',
+    out: ['Scout: Termux tutorials ready. Type "menu" to explore.'],
   },
   {
     cmd: 'echo "Learn. Hack. Build. Grow. Together."',
@@ -68,8 +68,8 @@ const PROMPT_COLOR = 'text-cyan-300 hc-glow-cyan';
 const COMMAND_COLOR = 'text-primary hc-glow-green';
 const OUTPUT_COLOR = 'text-zinc-300';
 const MUTED_COLOR = 'text-zinc-500';
-const NOVA_COLOR = 'text-violet-300';
-const BOLT_COLOR = 'text-amber-300';
+const HIVE_COLOR = 'text-violet-300';
+const SCOUT_COLOR = 'text-amber-300';
 const CLOSED_COLOR = 'text-zinc-400';
 
 type Phase = 'typing' | 'output' | 'holding';
@@ -214,7 +214,7 @@ function CommandLine({ text, caret }: { text: string; caret: boolean }) {
 
 /**
  * One output line, with the few special tokens highlighted:
- * `→` muted, `Nova:` / `Bolt:` in their accent color, and the motto line
+ * `→` muted, `HiveMind:` / `Scout:` in their accent color, and the motto line
  * gently highlighted.
  */
 function OutputLine({ text }: { text: string }) {
@@ -227,20 +227,20 @@ function OutputLine({ text }: { text: string }) {
     );
   }
 
-  if (text.startsWith('Nova: ')) {
+  if (text.startsWith('HiveMind: ')) {
     return (
       <p className="whitespace-pre-wrap break-words">
-        <span className={NOVA_COLOR}>Nova:</span>
-        <span className={OUTPUT_COLOR}> {text.slice('Nova: '.length)}</span>
+        <span className={HIVE_COLOR}>HiveMind:</span>
+        <span className={OUTPUT_COLOR}> {text.slice('HiveMind: '.length)}</span>
       </p>
     );
   }
 
-  if (text.startsWith('Bolt: ')) {
+  if (text.startsWith('Scout: ')) {
     return (
       <p className="whitespace-pre-wrap break-words">
-        <span className={BOLT_COLOR}>Bolt:</span>
-        <span className={OUTPUT_COLOR}> {text.slice('Bolt: '.length)}</span>
+        <span className={SCOUT_COLOR}>Scout:</span>
+        <span className={OUTPUT_COLOR}> {text.slice('Scout: '.length)}</span>
       </p>
     );
   }

@@ -18,6 +18,17 @@ const nextConfig = {
         : []),
     ],
   },
+  // The two assistants were renamed (Nova -> HiveMind, Bolt -> Scout) and the
+  // old paths stay alive as real 308s. Config redirects are used instead of
+  // page-level redirects because those respond 308 without a Location header.
+  async redirects() {
+    return [
+      { source: '/nova', destination: '/hivemind', permanent: true },
+      { source: '/ai', destination: '/hivemind', permanent: true },
+      { source: '/bolt', destination: '/scout', permanent: true },
+      { source: '/chat', destination: '/scout', permanent: true },
+    ];
+  },
   experimental: {
     optimizePackageImports: ['lucide-react'],
   },

@@ -34,7 +34,7 @@ export const CATEGORY_DEFAULT_ICON = 'shield';
  *
  * Three shapes are allowed, all in the same text column:
  *   * a preset key     — shield, globe, lock …
- *   * an emoji / short glyph — 🛰️, 🧪, OS
+ *   * a short text glyph — OS, RE, CI
  *   * an image URL     — https://…/icon.png or /icons/foo.png
  * Anything else falls back to the default preset so a category never renders
  * blank.

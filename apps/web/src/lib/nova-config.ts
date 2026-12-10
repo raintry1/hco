@@ -1,7 +1,7 @@
 /**
  * Nova AI configuration.
  *
- * One place to change how Nova talks to the Klyphic API: endpoint, query
+ * One place to change how HiveMind talks to the Klyphic API: endpoint, query
  * params, persona, timeout and response-shape handling. Nothing here is
  * secret — the API token lives in the server-only `KLYPHIC_TOKEN` env var and
  * is read inside the route handler (/api/nova), never in this file.
@@ -9,9 +9,9 @@
 
 export const NOVA = {
   /** Displayed name in the UI. */
-  name: 'Nova',
+  name: 'HiveMind',
   /** Signature identity of the assistant. */
-  identity: '🤖 HCO AI',
+  identity: 'Hackers Colony AI',
 
   /** Upstream AI endpoint (called server-side only). */
   endpoint: 'https://apis.klyphic.in/klygen',
@@ -22,7 +22,7 @@ export const NOVA = {
   timeoutMs: 90_000,
 
   /**
-   * The behaviour Nova is expected to show. Kept verbatim as product copy —
+   * The behaviour HiveMind is expected to show. Kept verbatim as product copy —
    * it drives the welcome message and the starter prompts in the UI, while the
    * upstream `persona` param selects the model behaviour server-side.
    */
@@ -30,7 +30,7 @@ export const NOVA = {
     'Answer clearly, factually, and directly.',
     'If it does not know something, say so honestly — never fabricate.',
     'Reply in English by default. If the user writes in Hindi or Hinglish, answer in that language instead.',
-    'Friendly, positive tone with tasteful emojis.',
+    'Friendly, positive tone. Never use emojis in a reply.',
   ],
 } as const;
 
