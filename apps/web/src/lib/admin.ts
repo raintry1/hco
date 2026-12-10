@@ -76,13 +76,34 @@ export async function ensureAdminRole(
 
   try {
     const admin = createAdminClient();
-    const { error } = await admin
+    const { data: updated, error } = await admin
       .from('profiles')
       .update({ role: 'admin' })
-      .eq('id', user.id);
-    return !error;
+      .eq('id', user.id)
+      .select('id');
+    if (error) return false;
+    if (updated && updated.length > 0) return true;
+
+    // Accounts created before the profile trigger existed have no profiles row
+    // at all, so the UPDATE above matches nothing while still reporting
+    // success. Create the row instead, otherwise the panel would open but every
+    // write would be refused by RLS (is_admin() reads profiles.role).
+    const meta = (user.user_metadata ?? {}) as {
+      full_name?: string;
+      name?: string;
+      avatar_url?: string;
+      picture?: string;
+    };
+    const { error: insertError } = await admin.from('profiles').insert({
+      id: user.id,
+      display_name:
+        meta.full_name || meta.name || (user.email ?? '').split('@')[0] || 'Member',
+      avatar_url: meta.avatar_url || meta.picture || null,
+      role: 'admin',
+    });
+    return !insertError;
   } catch {
-    // Service-role key missing or the update failed — treat as non-admin
+    // Service-role key missing or the write failed — treat as non-admin
     // rather than failing open.
     return false;
   }
