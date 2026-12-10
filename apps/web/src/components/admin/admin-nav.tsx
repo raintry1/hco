@@ -16,7 +16,10 @@ export function AdminNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="flex items-center gap-1 overflow-x-auto" aria-label="Admin">
+    <nav
+      className="flex flex-wrap items-center gap-1 md:flex-nowrap"
+      aria-label="Admin"
+    >
       {LINKS.map(({ href, label, icon: Icon, exact }) => {
         const active = exact ? pathname === href : pathname.startsWith(href);
         return (

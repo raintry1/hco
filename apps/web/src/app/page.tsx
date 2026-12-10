@@ -148,7 +148,7 @@ export default async function HomePage() {
 
           <h1
             id="hero-heading"
-            className="hc-display mx-auto mt-6 max-w-[17ch] text-[clamp(2.5rem,7.2vw,5.5rem)]"
+            className="hc-display mx-auto mt-6 max-w-[17ch] text-[clamp(2.5rem,7.2vw,5.5rem)] leading-[1.08] sm:leading-[1.04]"
           >
             Learn. <span className="hc-hl">Hack.</span>{' '}
             <br className="hidden sm:block" />
@@ -236,7 +236,7 @@ export default async function HomePage() {
               </Link>
             </div>
 
-            <div className="grid gap-5 lg:grid-cols-[1.4fr_0.6fr]">
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.4fr_0.6fr]">
               <BlogCard post={featured} variant="featured" showAuthor showReadingTime />
 
               {sidePosts.length > 0 && (

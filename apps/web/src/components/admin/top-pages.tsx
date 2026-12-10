@@ -16,8 +16,11 @@ export function TopPages({ pages }: { pages: AnalyticsTopPage[] }) {
     <ul className="space-y-3" role="list">
       {pages.map((page) => (
         <li key={page.path}>
-          <div className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="truncate font-mono text-xs sm:text-sm">{page.path}</span>
+          {/* `min-w-0` on both the row and the path keeps a long URL from
+              setting the card's min-content width, which used to blow the
+              dashboard wider than the phone viewport. */}
+          <div className="flex min-w-0 items-baseline justify-between gap-3 text-sm">
+            <span className="min-w-0 truncate font-mono text-xs sm:text-sm">{page.path}</span>
             <span className="shrink-0 tabular-nums text-muted-foreground">
               {page.views}
             </span>

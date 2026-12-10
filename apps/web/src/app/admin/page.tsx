@@ -101,7 +101,7 @@ export default async function AdminDashboardPage() {
                 />
               </div>
 
-              <div className="mt-6 grid gap-6 lg:grid-cols-[1.6fr_1fr]">
+              <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[1.6fr_1fr]">
                 <Card>
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
@@ -135,7 +135,7 @@ export default async function AdminDashboardPage() {
             </>
           )}
 
-          <div className="mt-6 grid gap-6 lg:grid-cols-[1.6fr_1fr]">
+          <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[1.6fr_1fr]">
             <Card>
               <CardHeader>
                 <CardTitle>Recent posts</CardTitle>
