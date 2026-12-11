@@ -31,14 +31,8 @@ export const metadata: Metadata = {
 export default async function ScoutPage() {
   await requireUser('/scout');
   return (
-    <div className="container-narrow py-6 lg:py-8">
+    <div data-fullscreen="" className="h-[calc(100dvh-3.5rem)] w-full pt-3">
       <BoltChat />
-      <p className="mt-3 text-center text-xs text-muted-foreground">
-        Tutorials are for education on your own systems. ·{' '}
-        <a href="/hivemind" className="underline hover:text-foreground">
-          Smart answers? Ask HiveMind
-        </a>
-      </p>
     </div>
   );
 }

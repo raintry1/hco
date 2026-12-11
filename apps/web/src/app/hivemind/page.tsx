@@ -30,10 +30,8 @@ export default async function NovaPage() {
   await requireUser('/hivemind');
 
   return (
-    <div className="min-h-screen py-10 lg:py-14">
-      <div className="container-narrow">
-        <NovaChat />
-      </div>
+    <div data-fullscreen="" className="h-[calc(100dvh-3.5rem)] w-full pt-3">
+      <NovaChat />
     </div>
   );
 }

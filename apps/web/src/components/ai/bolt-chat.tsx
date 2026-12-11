@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { ChevronRight, CornerDownLeft, Send, Terminal, Trash2 } from 'lucide-react';
 import {
   BOLT_CHIPS,
@@ -106,7 +107,7 @@ export function BoltChat() {
   }, []);
 
   return (
-    <section className="flex h-[calc(100dvh-9rem)] min-h-[30rem] w-full flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl shadow-black/30">
+    <section className="flex h-full min-h-0 w-full flex-col overflow-hidden border-y border-border bg-card">
       {/* Title bar */}
       <header className="relative z-10 flex shrink-0 items-center gap-3 border-b border-border bg-black/30 px-4 py-2.5 sm:px-5">
         <div className="flex items-center gap-1.5" aria-hidden="true">
@@ -126,6 +127,12 @@ export function BoltChat() {
           <span className="hidden rounded border border-border/70 bg-muted/20 px-2 py-1 font-mono text-[10px] text-muted-foreground sm:inline">
             {BOLT_RULES.length} rules
           </span>
+          <Link
+            href="/hivemind"
+            className="hidden rounded border border-border/70 px-2 py-1 font-mono text-[10px] text-muted-foreground transition-colors hover:border-hco-purple/40 hover:text-foreground sm:inline-flex"
+          >
+            hivemind
+          </Link>
           <button
             type="button"
             onClick={clear}
@@ -169,6 +176,9 @@ export function BoltChat() {
               Type{' '}
               <code className="rounded bg-muted px-1 py-0.5 font-mono text-primary">menu</code>{' '}
               for all {BOLT_RULES.length} commands.
+            </p>
+            <p className="mt-3 border-t border-border/60 pt-3 text-[10px] leading-4 text-muted-foreground/60">
+              Tutorials are for education on your own systems only.
             </p>
           </div>
         </aside>

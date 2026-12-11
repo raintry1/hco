@@ -97,6 +97,13 @@
 
   /* Faint blueprint grid behind the whole page. Fixed + negative z-index so
      it never scrolls, never affects layout and costs one paint. */
+  /* Chat workspaces (/hivemind, /scout) fill the viewport edge to edge; the
+     marketing footer is removed there so nothing sits under the composer.
+     Presentational only — no client JS and no hydration mismatch. */
+  body:has([data-fullscreen]) footer {
+    display: none;
+  }
+
   .hc-bg {
     position: fixed;
     inset: 0;

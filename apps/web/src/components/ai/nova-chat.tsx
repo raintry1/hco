@@ -5,7 +5,6 @@ import Link from 'next/link';
 import {
   ArrowUp,
   ArrowUpRight,
-
   RotateCcw,
   Loader2,
   Copy,
@@ -28,6 +27,8 @@ interface Msg {
   text: string;
   /** Set on a HiveMind message that failed; it can be retried. */
   failed?: boolean;
+  /** True while tokens are still arriving, so the caret keeps blinking. */
+  streaming?: boolean;
 }
 
 const GREETING = `Hey! I'm HiveMind — the ${NOVA.identity}. Ask me anything about cybersecurity, Termux or tech: type below, or pick one of the suggestions above.`;
@@ -94,6 +95,15 @@ function loadStoredMessages(): Msg[] | null {
   }
 }
 
+/** Pulls a server error string out of a non-streaming JSON payload. */
+function errorFromPayload(data: unknown, status: number): string {
+  if (data && typeof data === 'object') {
+    const value = (data as { error?: unknown }).error;
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return `Request failed (${status}).`;
+}
+
 export function NovaChat() {
   const [messages, setMessages] = useState<Msg[]>([{ id: 0, role: 'nova', text: GREETING }]);
   const [input, setInput] = useState('');
@@ -156,29 +166,38 @@ export function NovaChat() {
   }, []);
 
   // Persist the session (excluding transient states) after every change.
+  // Debounced: while an answer streams in, `messages` changes on every token
+  // and rewriting localStorage that often is wasted work on phones.
   useEffect(() => {
     if (!restored) return;
-    try {
-      const persistable = messages
-        .filter((m) => m.id !== 0 && !m.failed)
-        .map((m) => ({ role: m.role, text: m.text }));
-      if (persistable.length === 0) {
-        window.localStorage.removeItem(NOVA_HISTORY_KEY);
-        return;
+
+    const handle = window.setTimeout(() => {
+      try {
+        const persistable = messages
+          .filter((m) => m.id !== 0 && !m.failed && !m.streaming && m.text.trim())
+          .map((m) => ({ role: m.role, text: m.text }));
+        if (persistable.length === 0) {
+          window.localStorage.removeItem(NOVA_HISTORY_KEY);
+          return;
+        }
+        window.localStorage.setItem(
+          NOVA_HISTORY_KEY,
+          JSON.stringify({ savedAt: new Date().toISOString(), messages: persistable })
+        );
+      } catch {
+        // Storage full or blocked (private mode) — the chat still works.
       }
-      window.localStorage.setItem(
-        NOVA_HISTORY_KEY,
-        JSON.stringify({ savedAt: new Date().toISOString(), messages: persistable })
-      );
-    } catch {
-      // Storage full or blocked (private mode) — the chat still works.
-    }
+    }, 400);
+
+    return () => window.clearTimeout(handle);
   }, [messages, restored]);
 
-  // Auto-scroll, but never yank the view away from a user who scrolled up.
+  // Follow the stream, but never yank the view away from a user who scrolled up.
   useEffect(() => {
     if (!stickToBottom.current) return;
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
   }, [messages, busy]);
 
   const onScroll = () => {
@@ -200,7 +219,7 @@ export function NovaChat() {
       setMessages((prev) => [
         ...prev,
         { id: messageId(), role: 'user', text: query },
-        { id: pendingId, role: 'nova', text: '' },
+        { id: pendingId, role: 'nova', text: '', streaming: true },
       ]);
 
       // The upstream keeps no session, so replay the recent turns (minus the
@@ -217,32 +236,95 @@ export function NovaChat() {
         const res = await fetch('/api/nova', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: query, history }),
+          body: JSON.stringify({ message: query, history, stream: true }),
           cache: 'no-store',
         });
 
-        const data: unknown = await res.json().catch(() => null);
+        const contentType = res.headers.get('content-type') ?? '';
 
-        if (!res.ok) {
-          const detail =
-            data && typeof data === 'object' && typeof (data as { error?: unknown }).error === 'string'
-              ? String((data as { error: string }).error)
-              : `Request failed (${res.status}).`;
-          throw new Error(detail);
+        // Errors and older servers answer with plain JSON.
+        if (!res.ok || !contentType.includes('text/event-stream')) {
+          const data: unknown = await res.json().catch(() => null);
+          if (!res.ok) throw new Error(errorFromPayload(data, res.status));
+
+          const reply = extractNovaText(data);
+          if (!reply) {
+            throw new Error(`Unexpected response from the AI: ${describeNovaError(data)}`);
+          }
+          setMessages((prev) =>
+            prev.map((m) => (m.id === pendingId ? { ...m, text: reply, streaming: false } : m))
+          );
+          return;
         }
 
-        const reply = extractNovaText(data);
-        if (!reply) {
-          throw new Error(`Unexpected response from the AI: ${describeNovaError(data)}`);
+        const reader = res.body?.getReader();
+        if (!reader) throw new Error('This browser cannot read a streamed answer.');
+
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let full = '';
+        let streamError = '';
+
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          buffer = (buffer + decoder.decode(value, { stream: true })).replace(/\r\n/g, '\n');
+
+          let boundary = buffer.indexOf('\n\n');
+          while (boundary !== -1) {
+            const event = buffer.slice(0, boundary);
+            buffer = buffer.slice(boundary + 2);
+
+            for (const line of event.split('\n')) {
+              const trimmed = line.trim();
+              if (!trimmed.startsWith('data:')) continue;
+              const raw = trimmed.slice(5).trim();
+              if (!raw) continue;
+
+              let payload: unknown;
+              try {
+                payload = JSON.parse(raw);
+              } catch {
+                continue;
+              }
+
+              const record = payload as { delta?: unknown; error?: unknown };
+              if (typeof record.delta === 'string' && record.delta) {
+                full += record.delta;
+                setMessages((prev) =>
+                  prev.map((m) => (m.id === pendingId ? { ...m, text: full } : m))
+                );
+              }
+              if (typeof record.error === 'string' && record.error.trim()) {
+                streamError = record.error.trim();
+              }
+            }
+
+            boundary = buffer.indexOf('\n\n');
+          }
         }
 
-        setMessages((prev) => prev.map((m) => (m.id === pendingId ? { ...m, text: reply } : m)));
+        if (!full.trim()) {
+          throw new Error(streamError || 'The AI returned an empty response. Please try again.');
+        }
+
+        setMessages((prev) =>
+          prev.map((m) => (m.id === pendingId ? { ...m, streaming: false } : m))
+        );
       } catch (err) {
         const detail = err instanceof Error ? err.message : 'unknown error';
         setMessages((prev) =>
           prev.map((m) =>
             m.id === pendingId
-              ? { ...m, text: `Could not reach HiveMind — ${detail}`, failed: true }
+              ? {
+                  ...m,
+                  text: m.text.trim()
+                    ? `${m.text.trim()}\n\n(stream interrupted: ${detail})`
+                    : `Could not reach HiveMind — ${detail}`,
+                  failed: true,
+                  streaming: false,
+                }
               : m
           )
         );
@@ -277,17 +359,18 @@ export function NovaChat() {
   const hasConversation = messages.some((m) => m.role === 'user');
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col">
-      <section className="relative flex h-[min(82dvh,820px)] min-h-[32rem] flex-col overflow-hidden rounded-2xl border border-border/70 bg-[hsl(var(--background))] shadow-2xl shadow-black/30">
+    <div className="flex h-full min-h-0 w-full flex-col">
+      <section className="relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-[hsl(var(--background))]">
         <div
           className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(ellipse_at_top,hsl(var(--primary)/0.07),transparent_70%)]"
           aria-hidden="true"
         />
 
         {/* Header */}
-        <header className="relative z-10 flex h-16 shrink-0 items-center gap-3 border-b border-border/60 px-4 sm:px-6">
-          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 ring-1 ring-primary/30">
-            <Bot className="h-[18px] w-[18px] text-primary" aria-hidden="true" />
+        <header className="relative z-10 flex h-14 shrink-0 items-center border-b border-border/60">
+          <div className="mx-auto flex w-full max-w-3xl items-center gap-3 px-4 sm:px-6">
+          <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 ring-1 ring-primary/30">
+            <Bot className="h-4 w-4 text-primary" aria-hidden="true" />
             <span
               className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[hsl(var(--background))] bg-primary"
               aria-hidden="true"
@@ -295,7 +378,7 @@ export function NovaChat() {
           </div>
 
           <div className="min-w-0">
-            <h1 className="truncate text-[15px] font-semibold leading-tight">HiveMind</h1>
+            <h1 className="truncate text-sm font-semibold leading-tight">HiveMind</h1>
             <p className="hc-chat-kicker mt-0.5 truncate text-muted-foreground">
               hackers colony ai
             </p>
@@ -306,16 +389,24 @@ export function NovaChat() {
               <ShieldCheck className="h-3 w-3 text-primary" aria-hidden="true" />
               saved to account
             </span>
+            <Link
+              href="/scout"
+              className="hidden items-center gap-1 rounded-full border border-border/70 px-2.5 py-1 font-mono text-[10px] text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground sm:inline-flex"
+            >
+              scout
+              <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+            </Link>
             <button
               type="button"
               onClick={clearChat}
               disabled={!hasConversation}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-border/70 text-muted-foreground transition-colors hover:border-primary/40 hover:bg-muted/50 hover:text-foreground disabled:opacity-40"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-border/70 text-muted-foreground transition-colors hover:border-primary/40 hover:bg-muted/50 hover:text-foreground disabled:opacity-40"
               aria-label="Clear chat"
               title="Clear chat"
             >
               <Trash2 className="h-4 w-4" aria-hidden="true" />
             </button>
+          </div>
           </div>
         </header>
 
@@ -381,7 +472,7 @@ export function NovaChat() {
 
         {/* Composer */}
         <form
-          className="relative z-10 shrink-0 border-t border-border/60 bg-[hsl(var(--background))]/80 px-3 py-3 backdrop-blur sm:px-6 sm:py-4"
+          className="relative z-10 shrink-0 border-t border-border/60 bg-[hsl(var(--background))]/85 px-3 py-3 backdrop-blur sm:px-6 sm:py-4"
           onSubmit={(e) => {
             e.preventDefault();
             void ask(input);
@@ -429,14 +520,6 @@ export function NovaChat() {
           </div>
         </form>
       </section>
-
-      <p className="mt-3 text-center text-[11px] text-muted-foreground">
-        {NOVA.name} can make mistakes — verify important commands in a lab first. Chat
-        history is saved to your account. ·{' '}
-        <Link href="/scout" className="underline hover:text-foreground">
-          Termux tutorials? Open Scout
-        </Link>
-      </p>
     </div>
   );
 }
@@ -498,13 +581,21 @@ function MessageBubble({
             {message.text}
           </div>
         ) : (
-          <div
-            className="break-words text-[15px] leading-7 text-foreground/95"
-            dangerouslySetInnerHTML={{ __html: renderText(message.text) }}
-          />
+          <>
+            <div
+              className="break-words text-[15px] leading-7 text-foreground/95"
+              dangerouslySetInnerHTML={{ __html: renderText(message.text) }}
+            />
+            {message.streaming && (
+              <span
+                className="ml-0.5 inline-block h-4 w-[7px] animate-pulse rounded-[1px] bg-primary/80 align-text-bottom"
+                aria-hidden="true"
+              />
+            )}
+          </>
         )}
 
-        {!isThinking && (
+        {!isThinking && !message.streaming && (
           <div className="mt-1.5 flex items-center gap-1">
             <button
               type="button"

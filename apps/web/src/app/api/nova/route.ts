@@ -30,6 +30,46 @@ const MAX_QUERY_LENGTH = 2000;
 const MAX_TURN_LENGTH = 4000;
 const MAX_HISTORY_ITEMS = 24;
 
+// Server-sent events need buffering disabled end to end: `no-transform` keeps
+// proxies from compressing, and X-Accel-Buffering switches nginx's proxy buffer
+// off so each token reaches the browser as it is generated.
+const SSE_HEADERS = {
+  'Content-Type': 'text/event-stream; charset=utf-8',
+  'Cache-Control': 'no-cache, no-transform',
+  Connection: 'keep-alive',
+  'X-Accel-Buffering': 'no',
+} as const;
+
+const encoder = new TextEncoder();
+
+/** One `data: {...}\n\n` frame for the browser. */
+function sseFrame(payload: unknown): Uint8Array {
+  return encoder.encode(`data: ${JSON.stringify(payload)}\n\n`);
+}
+
+/**
+ * Assistant text carried by one upstream stream chunk. Only `delta.content` is
+ * used: `delta.reasoning_content` is the model's private thinking and must not
+ * be shown or stored.
+ */
+function readChunkText(payload: unknown): string {
+  if (!payload || typeof payload !== 'object') return '';
+  const choices = (payload as { choices?: unknown }).choices;
+  if (!Array.isArray(choices) || choices.length === 0) return '';
+
+  const choice = choices[0] as { delta?: unknown; text?: unknown } | null;
+  if (!choice) return '';
+
+  const delta = choice.delta;
+  if (delta && typeof delta === 'object') {
+    const content = (delta as { content?: unknown }).content;
+    if (typeof content === 'string') return content;
+  }
+  // Legacy completions shape.
+  if (typeof choice.text === 'string') return choice.text;
+  return '';
+}
+
 /**
  * Validates the replayed history. Only user/assistant turns with real text are
  * kept, so a crafted body cannot inject a system message or a huge payload.
@@ -133,6 +173,162 @@ async function askHiveMind(userId: string, query: string, history: NovaTurn[]) {
   }
 }
 
+/**
+ * Streaming variant: proxies the upstream SSE stream to the browser so the
+ * answer is painted token by token, then persists the completed turn to the
+ * account once the stream finishes. A failure before the stream starts still
+ * returns a normal JSON error, so the client can show it on the pending bubble.
+ */
+async function streamHiveMind(
+  userId: string,
+  query: string,
+  history: NovaTurn[],
+  clientSignal: AbortSignal
+) {
+  const key = process.env.HIVE_AI_KEY?.trim();
+
+  if (!key) {
+    return NextResponse.json(
+      { error: 'AI not configured yet (server is missing HIVE_AI_KEY).' },
+      { status: 500, headers: NO_STORE }
+    );
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), NOVA.timeoutMs);
+  const abortUpstream = () => controller.abort();
+  // Stop spending quota if the visitor closes the tab mid-answer.
+  clientSignal.addEventListener('abort', abortUpstream);
+
+  let upstream: Response;
+  try {
+    upstream = await fetch(NOVA.endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${key}`,
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream',
+      },
+      body: JSON.stringify({
+        model: process.env.HIVE_AI_MODEL?.trim() || NOVA.model,
+        messages: buildNovaMessages(history, query),
+        stream: true,
+      }),
+      signal: controller.signal,
+      cache: 'no-store',
+    });
+  } catch (err) {
+    clearTimeout(timer);
+    clientSignal.removeEventListener('abort', abortUpstream);
+    const aborted = err instanceof Error && err.name === 'AbortError';
+    return NextResponse.json(
+      {
+        error: aborted
+          ? 'The AI took too long to respond. Please try again.'
+          : `AI request failed: ${err instanceof Error ? err.message : 'unknown error'}`,
+      },
+      { status: aborted ? 504 : 502, headers: NO_STORE }
+    );
+  }
+
+  if (!upstream.ok || !upstream.body) {
+    clearTimeout(timer);
+    clientSignal.removeEventListener('abort', abortUpstream);
+    const raw = await upstream.text().catch(() => '');
+    let payload: unknown = raw;
+    try {
+      payload = JSON.parse(raw);
+    } catch {
+      payload = raw;
+    }
+    return NextResponse.json(
+      { error: `AI request failed (${upstream.status}): ${describeNovaError(payload)}` },
+      { status: 502, headers: NO_STORE }
+    );
+  }
+
+  const reader = upstream.body.getReader();
+  const decoder = new TextDecoder();
+  let full = '';
+
+  const stream = new ReadableStream<Uint8Array>({
+    async start(out) {
+      let buffer = '';
+      const send = (payload: unknown) => out.enqueue(sseFrame(payload));
+
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          // Chunk boundaries can split an event or a line, so keep the tail.
+          buffer = (buffer + decoder.decode(value, { stream: true })).replace(/\r\n/g, '\n');
+
+          let boundary = buffer.indexOf('\n\n');
+          while (boundary !== -1) {
+            const event = buffer.slice(0, boundary);
+            buffer = buffer.slice(boundary + 2);
+
+            for (const line of event.split('\n')) {
+              const trimmed = line.trim();
+              if (!trimmed.startsWith('data:')) continue;
+              const data = trimmed.slice(5).trim();
+              if (!data || data === '[DONE]') continue;
+
+              let parsed: unknown;
+              try {
+                parsed = JSON.parse(data);
+              } catch {
+                continue;
+              }
+
+              const text = readChunkText(parsed);
+              if (!text) continue;
+              full += text;
+              send({ delta: text });
+            }
+
+            boundary = buffer.indexOf('\n\n');
+          }
+        }
+
+        const reply = full.trim();
+        if (!reply) {
+          send({ error: 'The AI returned an empty response. Please try again.' });
+        } else {
+          // Same persistence as the non-streaming path.
+          await saveChatTurn(userId, query, reply);
+          send({ done: true, reply });
+        }
+      } catch (err) {
+        const aborted = err instanceof Error && err.name === 'AbortError';
+        send({
+          error: aborted
+            ? 'The AI took too long to respond. Please try again.'
+            : `AI request failed: ${err instanceof Error ? err.message : 'unknown error'}`,
+        });
+      } finally {
+        clearTimeout(timer);
+        clientSignal.removeEventListener('abort', abortUpstream);
+        try {
+          out.close();
+        } catch {
+          // Already closed by the client disconnecting.
+        }
+        void reader.cancel().catch(() => {});
+      }
+    },
+    cancel() {
+      clearTimeout(timer);
+      clientSignal.removeEventListener('abort', abortUpstream);
+      controller.abort();
+      void reader.cancel().catch(() => {});
+    },
+  });
+
+  return new Response(stream, { headers: SSE_HEADERS });
+}
+
 function validate(query: string): string | null {
   if (!query) return 'Ask a question first.';
   if (query.length > MAX_QUERY_LENGTH) {
@@ -174,7 +370,10 @@ export async function POST(request: Request) {
     }
   }
 
-  return askHiveMind(session.user.id, query, history);
+  // The browser asks for SSE; plain callers (and GET) keep the JSON contract.
+  return record.stream === true
+    ? streamHiveMind(session.user.id, query, history, request.signal)
+    : askHiveMind(session.user.id, query, history);
 }
 
 /** Same contract over GET (?q=…) so the endpoint can be checked with curl. */
