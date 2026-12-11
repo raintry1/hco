@@ -3,18 +3,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  Send,
+  ArrowUp,
+  ArrowUpRight,
+
   RotateCcw,
   Loader2,
   Copy,
   Check,
   Trash2,
   Bot,
-  CornerDownLeft,
   ShieldCheck,
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import {
   NOVA,
   NOVA_HISTORY_KEY,
@@ -278,142 +277,160 @@ export function NovaChat() {
   const hasConversation = messages.some((m) => m.role === 'user');
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col">
-      <Card className="relative flex h-[min(78vh,760px)] flex-col overflow-hidden rounded-xl border-border shadow-2xl shadow-primary/5">
-        <div className="hc-chat-grid pointer-events-none absolute inset-0" aria-hidden="true" />
+    <div className="mx-auto flex w-full max-w-5xl flex-col">
+      <section className="relative flex h-[min(82dvh,820px)] min-h-[32rem] flex-col overflow-hidden rounded-2xl border border-border/70 bg-[hsl(var(--background))] shadow-2xl shadow-black/30">
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(ellipse_at_top,hsl(var(--primary)/0.07),transparent_70%)]"
+          aria-hidden="true"
+        />
 
         {/* Header */}
-        <div className="relative flex items-center gap-3 border-b border-border bg-card/85 p-4 backdrop-blur sm:px-5">
-          <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-primary/40 bg-primary/10">
-            <Bot className="h-5 w-5 text-primary" aria-hidden="true" />
+        <header className="relative z-10 flex h-16 shrink-0 items-center gap-3 border-b border-border/60 px-4 sm:px-6">
+          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 ring-1 ring-primary/30">
+            <Bot className="h-[18px] w-[18px] text-primary" aria-hidden="true" />
             <span
-              className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-card bg-primary"
+              className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[hsl(var(--background))] bg-primary"
               aria-hidden="true"
             />
           </div>
 
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="truncate text-base font-semibold">HiveMind</h1>
-              <span className="rounded border border-border bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                {NOVA.identity}
-              </span>
-            </div>
-            <p className="hc-chat-kicker mt-1 truncate text-primary">
-              english · hindi support
+          <div className="min-w-0">
+            <h1 className="truncate text-[15px] font-semibold leading-tight">HiveMind</h1>
+            <p className="hc-chat-kicker mt-0.5 truncate text-muted-foreground">
+              hackers colony ai
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="hidden items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2 py-1 font-mono text-[10px] text-muted-foreground sm:flex">
+          <div className="ml-auto flex items-center gap-2">
+            <span className="hidden items-center gap-1.5 rounded-full border border-border/70 bg-muted/25 px-2.5 py-1 font-mono text-[10px] text-muted-foreground sm:flex">
               <ShieldCheck className="h-3 w-3 text-primary" aria-hidden="true" />
-              session · this device
+              saved to account
             </span>
-            <Button
-              variant="outline"
-              size="sm"
+            <button
+              type="button"
               onClick={clearChat}
               disabled={!hasConversation}
-              className="gap-2"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-border/70 text-muted-foreground transition-colors hover:border-primary/40 hover:bg-muted/50 hover:text-foreground disabled:opacity-40"
+              aria-label="Clear chat"
+              title="Clear chat"
             >
-              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Clear</span>
-              <span className="sr-only sm:hidden">Clear chat</span>
-            </Button>
-          </div>
-        </div>
-
-        {/* Starter prompts */}
-        <div className="relative flex items-center gap-2 overflow-x-auto border-b border-border bg-muted/20 px-4 py-2.5">
-          <span className="hc-chat-kicker shrink-0 pr-1 text-muted-foreground/60">try</span>
-          {starters.map((starter) => (
-            <button
-              key={starter}
-              type="button"
-              onClick={() => void ask(starter)}
-              disabled={busy}
-              className="shrink-0 rounded-md border border-border bg-background/60 px-2.5 py-1.5 font-mono text-[11px] text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary disabled:opacity-50"
-            >
-              <span className="mr-1 text-primary/70" aria-hidden="true">
-                ?
-              </span>
-              {starter}
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
             </button>
-          ))}
-        </div>
+          </div>
+        </header>
 
-        {/* Messages */}
+        {/* Conversation */}
         <div
           ref={scrollRef}
           onScroll={onScroll}
           role="log"
           aria-live="polite"
           aria-label="Chat with HiveMind"
-          className="relative flex-1 space-y-5 overflow-y-auto p-4 sm:p-5"
+          className="bolt-scroll relative min-h-0 flex-1 overflow-y-auto"
         >
-          {messages.map((m) => (
-            <MessageBubble key={m.id} message={m} busy={busy} onRetry={retryLast} />
-          ))}
-          <div ref={bottomRef} />
+          {hasConversation ? (
+            <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-end space-y-7 px-4 py-6 sm:px-6">
+              {messages
+                .filter((m) => m.id !== 0)
+                .map((m) => (
+                  <MessageBubble key={m.id} message={m} busy={busy} onRetry={retryLast} />
+                ))}
+              <div ref={bottomRef} />
+            </div>
+          ) : (
+            <div className="flex min-h-full flex-col items-center justify-center px-5 py-8 text-center">
+              <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10 shadow-[0_0_50px_hsl(var(--primary)/0.10)]">
+                <Bot className="h-8 w-8 text-primary" aria-hidden="true" />
+              </div>
+              <h2 className="mt-5 text-2xl font-semibold tracking-tight sm:text-3xl">
+                How can I help today?
+              </h2>
+              <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">
+                I&apos;m {NOVA.name}, the {NOVA.identity}. Ask about cybersecurity, Termux,
+                Linux or code — English, Hindi or Hinglish.
+              </p>
+
+              <div className="mt-7 grid w-full max-w-2xl grid-cols-1 gap-2 sm:grid-cols-2">
+                {starters.map((starter, index) => (
+                  <button
+                    key={starter}
+                    type="button"
+                    onClick={() => void ask(starter)}
+                    disabled={busy}
+                    className={`group items-center justify-between gap-3 rounded-xl border border-border/70 bg-card/50 px-4 py-3 text-left text-[13px] text-foreground/90 transition-colors hover:border-primary/40 hover:bg-primary/[0.05] disabled:opacity-50 ${
+                      index === starters.length - 1
+                        ? 'hidden sm:col-span-2 sm:flex'
+                        : 'flex'
+                    }`}
+                  >
+                    <span>{starter}</span>
+                    <ArrowUpRight
+                      className="h-4 w-4 shrink-0 text-muted-foreground/40 transition-colors group-hover:text-primary"
+                      aria-hidden="true"
+                    />
+                  </button>
+                ))}
+              </div>
+
+              <p className="mt-6 font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground/40">
+                english · hindi · hinglish
+              </p>
+            </div>
+          )}
         </div>
 
         {/* Composer */}
         <form
-          className="relative border-t border-border bg-card/85 p-3 backdrop-blur sm:p-4"
+          className="relative z-10 shrink-0 border-t border-border/60 bg-[hsl(var(--background))]/80 px-3 py-3 backdrop-blur sm:px-6 sm:py-4"
           onSubmit={(e) => {
             e.preventDefault();
             void ask(input);
           }}
         >
-          <div className="flex items-center gap-2">
-            <label htmlFor="nova-input" className="sr-only">
-              Ask HiveMind
-            </label>
-            <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-border bg-background px-3 transition focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/20">
-              <span className="hc-prompt" aria-hidden="true">
-                &gt;
-              </span>
+          <div className="mx-auto w-full max-w-3xl">
+            <div className="flex items-end gap-2 rounded-[26px] border border-border bg-card/80 p-2 pl-4 shadow-lg shadow-black/20 transition focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/15">
+              <label htmlFor="nova-input" className="sr-only">
+                Ask HiveMind
+              </label>
               <input
                 id="nova-input"
                 ref={inputRef}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask HiveMind anything — SSRF, Termux, Linux, code…"
+                placeholder="Ask HiveMind anything…"
                 autoComplete="off"
                 maxLength={2000}
-                className="min-w-0 flex-1 bg-transparent py-3 text-base text-foreground placeholder:text-muted-foreground focus:outline-none sm:text-sm"
+                className="min-h-[42px] min-w-0 flex-1 bg-transparent py-2 text-[15px] text-foreground placeholder:text-muted-foreground/70 focus:outline-none"
               />
-              <span className="hidden items-center gap-1 font-mono text-[10px] text-muted-foreground/60 sm:flex">
-                <CornerDownLeft className="h-3 w-3" aria-hidden="true" />
-                enter
-              </span>
+              <button
+                type="submit"
+                disabled={busy || !input.trim()}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition hover:brightness-110 disabled:opacity-30 disabled:hover:brightness-100"
+                aria-label="Send message"
+              >
+                {busy ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <ArrowUp className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
             </div>
-            <Button
-              type="submit"
-              size="icon"
-              className="h-11 w-11 shrink-0 rounded-lg"
-              disabled={busy || !input.trim()}
-              aria-label="Send message"
-            >
-              {busy ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <Send className="h-4 w-4" aria-hidden="true" />
+
+            <div className="mt-2 flex items-center justify-between px-2">
+              <span className="font-mono text-[10px] text-muted-foreground/50">
+                answers can be wrong — verify commands in a lab
+              </span>
+              {input.length > 1500 && (
+                <span className="font-mono text-[10px] text-muted-foreground">
+                  {input.length}/2000
+                </span>
               )}
-            </Button>
-          </div>
-          <div className="mt-1.5 flex items-center justify-between px-1">
-            <span className="font-mono text-[10px] text-muted-foreground/50">
-              answers can be wrong — verify commands in a lab
-            </span>
-            {input.length > 1500 && (
-              <span className="font-mono text-[10px] text-muted-foreground">{input.length}/2000</span>
-            )}
+            </div>
           </div>
         </form>
-      </Card>
+      </section>
 
-      <p className="mt-3 text-center text-xs text-muted-foreground">
+      <p className="mt-3 text-center text-[11px] text-muted-foreground">
         {NOVA.name} can make mistakes — verify important commands in a lab first. Chat
         history is saved to your account. ·{' '}
         <Link href="/scout" className="underline hover:text-foreground">
@@ -448,56 +465,60 @@ function MessageBubble({
     }
   };
 
-  return (
-    <div className={`flex flex-col gap-1.5 ${isUser ? 'items-end' : 'items-start'}`}>
-      <span className="hc-chat-kicker flex items-center gap-1.5 text-muted-foreground/70">
-        {isUser ? (
-          'you'
-        ) : (
-          <>
-            <Bot className="h-3 w-3 text-primary" aria-hidden="true" />
-            hivemind
-          </>
-        )}
-      </span>
-
-      <div className="max-w-[92%] sm:max-w-[85%]">
-        <div
-          className={`break-words rounded-lg border px-4 py-3 text-sm leading-relaxed ${
-            isUser
-              ? 'border-primary/35 bg-primary/10 text-foreground'
-              : message.failed
-                ? 'border-destructive/40 bg-destructive/10 text-foreground'
-                : 'border-border border-l-2 border-l-primary/60 bg-card/95'
-          }`}
-        >
-          {isThinking ? (
-            <span className="inline-flex items-center gap-2" aria-label="HiveMind is typing">
-              <span className="bolt-dot" />
-              <span className="bolt-dot" />
-              <span className="bolt-dot" />
-              <span className="font-mono text-[11px] text-muted-foreground">thinking…</span>
-            </span>
-          ) : (
-            <span dangerouslySetInnerHTML={{ __html: renderText(message.text) }} />
-          )}
+  if (isUser) {
+    return (
+      <div className="flex justify-end pl-10 sm:pl-16">
+        <div className="max-w-[88%] break-words rounded-2xl rounded-tr-sm border border-hco-purple/25 bg-hco-purple/10 px-4 py-2.5 text-[15px] leading-7 text-foreground">
+          {message.text}
         </div>
+      </div>
+    );
+  }
 
-        {!isUser && !isThinking && (
+  return (
+    <div className="flex gap-3">
+      <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-primary/30 bg-primary/10">
+        <Bot className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+      </div>
+
+      <div className="min-w-0 flex-1">
+        <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground/60">
+          {NOVA.name}
+        </p>
+
+        {isThinking ? (
+          <span className="inline-flex items-center gap-2 py-1" aria-label="HiveMind is typing">
+            <span className="bolt-dot" />
+            <span className="bolt-dot" />
+            <span className="bolt-dot" />
+            <span className="font-mono text-[11px] text-muted-foreground">thinking…</span>
+          </span>
+        ) : message.failed ? (
+          <div className="rounded-lg border border-destructive/35 bg-destructive/10 px-3.5 py-2.5 text-[13px] leading-6 text-foreground">
+            {message.text}
+          </div>
+        ) : (
+          <div
+            className="break-words text-[15px] leading-7 text-foreground/95"
+            dangerouslySetInnerHTML={{ __html: renderText(message.text) }}
+          />
+        )}
+
+        {!isThinking && (
           <div className="mt-1.5 flex items-center gap-1">
             <button
               type="button"
               onClick={() => void copy()}
-              className="inline-flex items-center gap-1 rounded px-2 py-1 font-mono text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              className="inline-flex items-center gap-1 rounded px-1.5 py-1 font-mono text-[10px] text-muted-foreground/70 transition-colors hover:bg-accent hover:text-foreground"
               aria-label="Copy HiveMind's answer"
             >
               {copied ? (
                 <>
-                  <Check className="h-3.5 w-3.5" aria-hidden="true" /> copied
+                  <Check className="h-3 w-3" aria-hidden="true" /> copied
                 </>
               ) : (
                 <>
-                  <Copy className="h-3.5 w-3.5" aria-hidden="true" /> copy
+                  <Copy className="h-3 w-3" aria-hidden="true" /> copy
                 </>
               )}
             </button>
@@ -506,9 +527,9 @@ function MessageBubble({
                 type="button"
                 onClick={onRetry}
                 disabled={busy}
-                className="inline-flex items-center gap-1 rounded px-2 py-1 font-mono text-[11px] text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded px-1.5 py-1 font-mono text-[10px] text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
               >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> retry
+                <RotateCcw className="h-3 w-3" aria-hidden="true" /> retry
               </button>
             )}
           </div>
