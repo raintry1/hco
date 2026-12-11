@@ -11,13 +11,8 @@ import {
   takeChatQuota,
   type ChatQuotaScope,
 } from '@/lib/rate-limit';
-import {
-  NOVA,
-  buildNovaMessages,
-  describeNovaError,
-  extractNovaText,
-  type NovaTurn,
-} from '@/lib/nova-config';
+import { NOVA, type NovaTurn } from '@/lib/nova-config';
+import { runHiveMind, type PublicSource, type StatusKind } from '@/lib/ai/orchestrator';
 
 // Server-side proxy for HiveMind.
 //
@@ -54,29 +49,6 @@ function sseFrame(payload: unknown): Uint8Array {
 }
 
 /**
- * Assistant text carried by one upstream stream chunk. Only `delta.content` is
- * used: `delta.reasoning_content` is the model's private thinking and must not
- * be shown or stored.
- */
-function readChunkText(payload: unknown): string {
-  if (!payload || typeof payload !== 'object') return '';
-  const choices = (payload as { choices?: unknown }).choices;
-  if (!Array.isArray(choices) || choices.length === 0) return '';
-
-  const choice = choices[0] as { delta?: unknown; text?: unknown } | null;
-  if (!choice) return '';
-
-  const delta = choice.delta;
-  if (delta && typeof delta === 'object') {
-    const content = (delta as { content?: unknown }).content;
-    if (typeof content === 'string') return content;
-  }
-  // Legacy completions shape.
-  if (typeof choice.text === 'string') return choice.text;
-  return '';
-}
-
-/**
  * Validates the replayed history. Only user/assistant turns with real text are
  * kept, so a crafted body cannot inject a system message or a huge payload.
  */
@@ -105,6 +77,11 @@ function readHistory(value: unknown): NovaTurn[] {
   return turns;
 }
 
+/**
+ * JSON variant (no streaming). Runs the same tool loop as the SSE path, but
+ * collects the answer instead of forwarding tokens. Used by GET callers and as
+ * the fallback when the browser does not ask for a stream.
+ */
 async function askHiveMind(userId: string, query: string, history: NovaTurn[]) {
   const key = process.env.HIVE_AI_KEY?.trim();
 
@@ -119,49 +96,31 @@ async function askHiveMind(userId: string, query: string, history: NovaTurn[]) {
   const timer = setTimeout(() => controller.abort(), NOVA.timeoutMs);
 
   try {
-    const upstream = await fetch(NOVA.endpoint, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${key}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: process.env.HIVE_AI_MODEL?.trim() || NOVA.model,
-        messages: buildNovaMessages(history, query),
-        stream: false,
-      }),
+    const result = await runHiveMind({
+      userId,
+      history,
+      query,
       signal: controller.signal,
-      cache: 'no-store',
     });
 
-    // Read the raw body first, then parse only if it actually is JSON.
-    const raw = await upstream.text();
-    let payload: unknown = raw;
-    try {
-      payload = JSON.parse(raw);
-    } catch {
-      payload = raw;
-    }
-
-    const reply = extractNovaText(payload);
-
-    if (!upstream.ok || !reply) {
-      // Honest failure: the upstream message is passed on instead of a
-      // fabricated answer.
+    if (!result.reply) {
       return NextResponse.json(
-        {
-          error: `AI request failed (${upstream.status}): ${describeNovaError(payload)}`,
-        },
+        { error: 'The AI returned an empty response. Please try again.' },
         { status: 502, headers: NO_STORE }
       );
     }
 
     // Persist the completed turn so the conversation survives this browser.
     // A storage failure is logged by the helper and never blocks the reply.
-    await saveChatTurn(userId, query, reply);
+    await saveChatTurn(userId, query, result.reply, { sources: result.sources });
 
     return NextResponse.json(
-      { reply, identity: NOVA.identity, model: NOVA.model },
+      {
+        reply: result.reply,
+        sources: result.sources,
+        identity: NOVA.identity,
+        model: NOVA.model,
+      },
       { headers: NO_STORE }
     );
   } catch (err) {
@@ -185,7 +144,7 @@ async function askHiveMind(userId: string, query: string, history: NovaTurn[]) {
  * account once the stream finishes. A failure before the stream starts still
  * returns a normal JSON error, so the client can show it on the pending bubble.
  */
-async function streamHiveMind(
+function streamHiveMind(
   userId: string,
   query: string,
   history: NovaTurn[],
@@ -208,114 +167,51 @@ async function streamHiveMind(
   // Stop spending quota if the visitor closes the tab mid-answer.
   clientSignal.addEventListener('abort', abortUpstream);
 
-  let upstream: Response;
-  try {
-    upstream = await fetch(NOVA.endpoint, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${key}`,
-        'Content-Type': 'application/json',
-        Accept: 'text/event-stream',
-      },
-      body: JSON.stringify({
-        model: process.env.HIVE_AI_MODEL?.trim() || NOVA.model,
-        messages: buildNovaMessages(history, query),
-        stream: true,
-      }),
-      signal: controller.signal,
-      cache: 'no-store',
-    });
-  } catch (err) {
-    clearTimeout(timer);
-    clientSignal.removeEventListener('abort', abortUpstream);
-    onFinished();
-    const aborted = err instanceof Error && err.name === 'AbortError';
-    return NextResponse.json(
-      {
-        error: aborted
-          ? 'The AI took too long to respond. Please try again.'
-          : `AI request failed: ${err instanceof Error ? err.message : 'unknown error'}`,
-      },
-      { status: aborted ? 504 : 502, headers: NO_STORE }
-    );
-  }
-
-  if (!upstream.ok || !upstream.body) {
-    clearTimeout(timer);
-    clientSignal.removeEventListener('abort', abortUpstream);
-    onFinished();
-    const raw = await upstream.text().catch(() => '');
-    let payload: unknown = raw;
-    try {
-      payload = JSON.parse(raw);
-    } catch {
-      payload = raw;
-    }
-    return NextResponse.json(
-      { error: `AI request failed (${upstream.status}): ${describeNovaError(payload)}` },
-      { status: 502, headers: NO_STORE }
-    );
-  }
-
-  const reader = upstream.body.getReader();
-  const decoder = new TextDecoder();
-  let full = '';
-
   const stream = new ReadableStream<Uint8Array>({
     async start(out) {
-      let buffer = '';
-      const send = (payload: unknown) => out.enqueue(sseFrame(payload));
+      const send = (payload: unknown) => {
+        try {
+          out.enqueue(sseFrame(payload));
+        } catch {
+          // The browser disconnected; the abort handler stops the upstream.
+        }
+      };
 
       try {
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          // Chunk boundaries can split an event or a line, so keep the tail.
-          buffer = (buffer + decoder.decode(value, { stream: true })).replace(/\r\n/g, '\n');
-
-          let boundary = buffer.indexOf('\n\n');
-          while (boundary !== -1) {
-            const event = buffer.slice(0, boundary);
-            buffer = buffer.slice(boundary + 2);
-
-            for (const line of event.split('\n')) {
-              const trimmed = line.trim();
-              if (!trimmed.startsWith('data:')) continue;
-              const data = trimmed.slice(5).trim();
-              if (!data || data === '[DONE]') continue;
-
-              let parsed: unknown;
-              try {
-                parsed = JSON.parse(data);
-              } catch {
-                continue;
-              }
-
-              const text = readChunkText(parsed);
-              if (!text) continue;
-              full += text;
+        const result = await runHiveMind({
+          userId,
+          history,
+          query,
+          signal: controller.signal,
+          hooks: {
+            onStatus(kind: StatusKind, message: string) {
+              send({ status: { kind, message } });
+            },
+            onSources(sources: PublicSource[]) {
+              send({ sources });
+            },
+            onDelta(text: string) {
               send({ delta: text });
-            }
+            },
+          },
+        });
 
-            boundary = buffer.indexOf('\n\n');
-          }
-        }
-
-        const reply = full.trim();
+        const reply = result.reply.trim();
         if (!reply) {
           send({ error: 'The AI returned an empty response. Please try again.' });
         } else {
-          // Same persistence as the non-streaming path.
-          await saveChatTurn(userId, query, reply);
-          send({ done: true, reply });
+          // Same persistence as the JSON path, plus the cited sources.
+          await saveChatTurn(userId, query, reply, { sources: result.sources });
+          send({ done: true, reply, sources: result.sources });
         }
       } catch (err) {
         const aborted = err instanceof Error && err.name === 'AbortError';
         send({
           error: aborted
             ? 'The AI took too long to respond. Please try again.'
-            : `AI request failed: ${err instanceof Error ? err.message : 'unknown error'}`,
+            : err instanceof Error
+              ? err.message
+              : 'AI request failed: unknown error',
         });
       } finally {
         clearTimeout(timer);
@@ -326,7 +222,6 @@ async function streamHiveMind(
         } catch {
           // Already closed by the client disconnecting.
         }
-        void reader.cancel().catch(() => {});
       }
     },
     cancel() {
@@ -334,7 +229,6 @@ async function streamHiveMind(
       clientSignal.removeEventListener('abort', abortUpstream);
       onFinished();
       controller.abort();
-      void reader.cancel().catch(() => {});
     },
   });
 
@@ -451,7 +345,7 @@ export async function POST(request: Request) {
   // The browser asks for SSE; plain callers (and GET) keep the JSON contract.
   if (record.stream === true) {
     try {
-      return await streamHiveMind(session.user.id, query, history, request.signal, release);
+      return streamHiveMind(session.user.id, query, history, request.signal, release);
     } catch {
       release();
       return NextResponse.json(

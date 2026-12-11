@@ -20,6 +20,17 @@ export const MAX_STORED_MESSAGES = 300;
 /** Maximum characters accepted for one stored message. */
 const MAX_CONTENT_LENGTH = 8000;
 
+/** A source cited by an assistant turn, stored alongside it. */
+export interface ChatSource {
+  title: string;
+  url: string;
+}
+
+/** Optional per-message metadata (currently the cited sources). */
+export interface ChatTurnMetadata {
+  sources?: ChatSource[];
+}
+
 let warned = false;
 
 function db(): SupabaseClient | null {
@@ -40,6 +51,19 @@ function isMissingTable(error: { code?: string; message?: string } | null): bool
   );
 }
 
+/**
+ * True when the optional `metadata` column has not been added yet. The chat
+ * keeps working without it — only source chips are lost.
+ */
+function isMissingMetadataColumn(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  return (
+    error.code === '42703' ||
+    error.code === 'PGRST204' ||
+    /metadata|column .* does not exist|schema cache/i.test(error.message ?? '')
+  );
+}
+
 function warnOnce(error: { message?: string } | null) {
   if (warned) return;
   warned = true;
@@ -57,6 +81,59 @@ interface StoredRow {
   role: 'user' | 'assistant';
   content: string;
   created_at?: string;
+  metadata?: unknown;
+}
+
+/** Defensive shape check for rows returned by PostgREST. */
+function normalizeRows(data: unknown): StoredRow[] {
+  if (!Array.isArray(data)) return [];
+
+  const rows: StoredRow[] = [];
+  for (const entry of data) {
+    const row = entry as {
+      role?: unknown;
+      content?: unknown;
+      created_at?: unknown;
+      metadata?: unknown;
+    };
+    if ((row.role === 'user' || row.role === 'assistant') && typeof row.content === 'string') {
+      rows.push({
+        role: row.role,
+        content: row.content,
+        created_at: typeof row.created_at === 'string' ? row.created_at : undefined,
+        metadata: row.metadata,
+      });
+    }
+  }
+  return rows;
+}
+
+/** One message as returned to the chat UI. */
+export interface UiChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+  createdAt: string;
+  metadata?: ChatTurnMetadata;
+}
+
+/** Keeps only well-formed source rows, so bad JSON cannot break the UI. */
+function readSources(value: unknown): ChatSource[] {
+  const raw = (value as { sources?: unknown } | null)?.sources;
+  if (!Array.isArray(raw)) return [];
+
+  const sources: ChatSource[] = [];
+  for (const item of raw.slice(0, 8)) {
+    const row = item as { title?: unknown; url?: unknown };
+    if (typeof row?.title !== 'string' || typeof row?.url !== 'string') continue;
+    try {
+      const url = new URL(row.url);
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') continue;
+    } catch {
+      continue;
+    }
+    sources.push({ title: row.title.slice(0, 200), url: row.url });
+  }
+  return sources;
 }
 
 /** Newest `limit` turns in chronological order, for replay to the model. */
@@ -80,12 +157,12 @@ export async function loadChatHistory(
     return [];
   }
 
-  return (data ?? [])
+  return normalizeRows(data)
     .reverse()
-    .filter((row) => row.content?.trim())
+    .filter((row) => row.content.trim())
     .map((row) => ({
-      role: row.role as NovaTurn['role'],
-      content: row.content as string,
+      role: row.role,
+      content: row.content,
     }));
 }
 
@@ -95,31 +172,54 @@ export async function loadChatHistory(
  * wiping it.
  */
 export async function loadChatHistoryForUi(userId: string): Promise<{
-  messages: Array<{ role: 'user' | 'assistant'; content: string; createdAt: string }>;
+  messages: UiChatMessage[];
   persisted: boolean;
 }> {
   const supabase = db();
   if (!supabase) return { messages: [], persisted: false };
 
-  const { data, error } = await supabase
+  let rows: StoredRow[] | null = null;
+
+  const withMetadata = await supabase
     .from('chat_messages')
-    .select('role, content, created_at')
+    .select('role, content, created_at, metadata')
     .eq('user_id', userId)
     .order('created_at', { ascending: true })
     .order('id', { ascending: true })
     .limit(MAX_STORED_MESSAGES);
 
-  if (error) {
-    if (!isMissingTable(error)) warnOnce(error);
+  if (withMetadata.error && isMissingMetadataColumn(withMetadata.error)) {
+    // Migration not applied yet: load the same rows without the extra column.
+    const plain = await supabase
+      .from('chat_messages')
+      .select('role, content, created_at')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .limit(MAX_STORED_MESSAGES);
+
+    if (plain.error) {
+      if (!isMissingTable(plain.error)) warnOnce(plain.error);
+      return { messages: [], persisted: false };
+    }
+    rows = normalizeRows(plain.data);
+  } else if (withMetadata.error) {
+    if (!isMissingTable(withMetadata.error)) warnOnce(withMetadata.error);
     return { messages: [], persisted: false };
+  } else {
+    rows = normalizeRows(withMetadata.data);
   }
 
   return {
-    messages: (data ?? []).map((row: StoredRow) => ({
-      role: row.role,
-      content: row.content,
-      createdAt: row.created_at ?? new Date().toISOString(),
-    })),
+    messages: rows.map((row) => {
+      const sources = readSources(row.metadata);
+      return {
+        role: row.role,
+        content: row.content,
+        createdAt: row.created_at ?? new Date().toISOString(),
+        ...(sources.length > 0 ? { metadata: { sources } } : {}),
+      };
+    }),
     persisted: true,
   };
 }
@@ -158,7 +258,8 @@ async function trimHistory(supabase: SupabaseClient, userId: string): Promise<vo
 export async function saveChatTurn(
   userId: string,
   query: string,
-  reply: string
+  reply: string,
+  metadata?: ChatTurnMetadata
 ): Promise<boolean> {
   const supabase = db();
   if (!supabase) return false;
@@ -167,10 +268,23 @@ export async function saveChatTurn(
   const answer = clean(reply);
   if (!question || !answer) return false;
 
-  const { error } = await supabase.from('chat_messages').insert([
-    { user_id: userId, role: 'user', content: question },
-    { user_id: userId, role: 'assistant', content: answer },
-  ]);
+  const userRow = { user_id: userId, role: 'user', content: question };
+  const assistantRow: Record<string, unknown> = {
+    user_id: userId,
+    role: 'assistant',
+    content: answer,
+  };
+
+  const sources = readSources(metadata);
+  if (sources.length > 0) assistantRow.metadata = { sources };
+
+  let { error } = await supabase.from('chat_messages').insert([userRow, assistantRow]);
+
+  if (error && assistantRow.metadata && isMissingMetadataColumn(error)) {
+    // Column not added yet: save the text, drop the source chips.
+    delete assistantRow.metadata;
+    ({ error } = await supabase.from('chat_messages').insert([userRow, assistantRow]));
+  }
 
   if (error) {
     if (!isMissingTable(error)) warnOnce(error);

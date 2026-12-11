@@ -12,6 +12,7 @@ import {
   Trash2,
   Bot,
   ShieldCheck,
+  Search,
 } from 'lucide-react';
 import {
   NOVA,
@@ -21,6 +22,14 @@ import {
   extractNovaText,
 } from '@/lib/nova-config';
 
+/** One cited web source shown under an answer. */
+interface SourceLink {
+  title: string;
+  url: string;
+}
+
+type ChatStatusKind = 'thinking' | 'searching' | 'writing';
+
 interface Msg {
   id: number;
   role: 'user' | 'nova';
@@ -29,6 +38,8 @@ interface Msg {
   failed?: boolean;
   /** True while tokens are still arriving, so the caret keeps blinking. */
   streaming?: boolean;
+  /** Web sources cited by this answer (persisted with the turn). */
+  sources?: SourceLink[];
 }
 
 const GREETING = `Hey! I'm HiveMind — the ${NOVA.identity}. Ask me anything about cybersecurity, Termux or tech: type below, or pick one of the suggestions above.`;
@@ -65,6 +76,32 @@ function renderText(text: string): string {
     });
 }
 
+/** Validates a sources array from storage or the API; drops malformed rows. */
+function readSources(value: unknown): SourceLink[] {
+  if (!Array.isArray(value)) return [];
+  const sources: SourceLink[] = [];
+  for (const item of value.slice(0, 8)) {
+    const row = item as { title?: unknown; url?: unknown };
+    if (typeof row?.title !== 'string' || typeof row?.url !== 'string') continue;
+    try {
+      const url = new URL(row.url);
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') continue;
+    } catch {
+      continue;
+    }
+    sources.push({ title: row.title, url: row.url });
+  }
+  return sources;
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}
+
 /** Reads the stored session, tolerating anything malformed in localStorage. */
 function loadStoredMessages(): Msg[] | null {
   try {
@@ -83,11 +120,15 @@ function loadStoredMessages(): Msg[] | null {
           (candidate.role === 'user' || candidate.role === 'nova')
         );
       })
-      .map((item) => ({
-        id: messageId(),
-        role: item.role === 'user' ? ('user' as const) : ('nova' as const),
-        text: item.text,
-      }));
+      .map((item) => {
+        const sources = readSources((item as { sources?: unknown }).sources);
+        return {
+          id: messageId(),
+          role: item.role === 'user' ? ('user' as const) : ('nova' as const),
+          text: item.text,
+          ...(sources.length > 0 ? { sources } : {}),
+        };
+      });
 
     return messages.length ? messages : null;
   } catch {
@@ -108,6 +149,10 @@ export function NovaChat() {
   const [messages, setMessages] = useState<Msg[]>([{ id: 0, role: 'nova', text: GREETING }]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<{ kind: ChatStatusKind; message: string }>({
+    kind: 'thinking',
+    message: '',
+  });
   const [restored, setRestored] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -135,18 +180,22 @@ export function NovaChat() {
         if (payload.persisted !== true || !Array.isArray(payload.messages)) return;
 
         const restoredFromServer = payload.messages
-          .filter((item): item is { role: string; content: string } => {
+          .filter((item): item is { role: string; content: string; metadata?: unknown } => {
             const row = item as { role?: unknown; content?: unknown };
             return (
               typeof row?.content === 'string' &&
               (row.role === 'user' || row.role === 'assistant')
             );
           })
-          .map((row) => ({
-            id: messageId(),
-            role: row.role === 'user' ? ('user' as const) : ('nova' as const),
-            text: row.content,
-          }));
+          .map((row) => {
+            const sources = readSources((row.metadata as { sources?: unknown })?.sources);
+            return {
+              id: messageId(),
+              role: row.role === 'user' ? ('user' as const) : ('nova' as const),
+              text: row.content,
+              ...(sources.length > 0 ? { sources } : {}),
+            };
+          });
 
         if (restoredFromServer.length === 0) return;
         // Never overwrite a conversation the visitor already started meanwhile.
@@ -175,7 +224,11 @@ export function NovaChat() {
       try {
         const persistable = messages
           .filter((m) => m.id !== 0 && !m.failed && !m.streaming && m.text.trim())
-          .map((m) => ({ role: m.role, text: m.text }));
+          .map((m) => ({
+            role: m.role,
+            text: m.text,
+            ...(m.sources?.length ? { sources: m.sources } : {}),
+          }));
         if (persistable.length === 0) {
           window.localStorage.removeItem(NOVA_HISTORY_KEY);
           return;
@@ -213,6 +266,7 @@ export function NovaChat() {
 
       setBusy(true);
       setInput('');
+      setStatus({ kind: 'thinking', message: 'Thinking…' });
       stickToBottom.current = true;
 
       const pendingId = messageId();
@@ -251,8 +305,13 @@ export function NovaChat() {
           if (!reply) {
             throw new Error(`Unexpected response from the AI: ${describeNovaError(data)}`);
           }
+          const sources = readSources((data as { sources?: unknown })?.sources);
           setMessages((prev) =>
-            prev.map((m) => (m.id === pendingId ? { ...m, text: reply, streaming: false } : m))
+            prev.map((m) =>
+              m.id === pendingId
+                ? { ...m, text: reply, streaming: false, ...(sources.length ? { sources } : {}) }
+                : m
+            )
           );
           return;
         }
@@ -289,11 +348,35 @@ export function NovaChat() {
                 continue;
               }
 
-              const record = payload as { delta?: unknown; error?: unknown };
+              const record = payload as {
+                delta?: unknown;
+                error?: unknown;
+                status?: unknown;
+                sources?: unknown;
+              };
               if (typeof record.delta === 'string' && record.delta) {
                 full += record.delta;
                 setMessages((prev) =>
                   prev.map((m) => (m.id === pendingId ? { ...m, text: full } : m))
+                );
+              }
+              if (record.status && typeof record.status === 'object') {
+                const next = record.status as { kind?: unknown; message?: unknown };
+                const message = typeof next.message === 'string' ? next.message.trim() : '';
+                if (message) {
+                  const kind =
+                    next.kind === 'searching' || next.kind === 'writing'
+                      ? next.kind
+                      : 'thinking';
+                  setStatus({ kind, message });
+                }
+              }
+              if (Array.isArray(record.sources)) {
+                const sources = readSources(record.sources);
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === pendingId ? { ...m, sources } : m
+                  )
                 );
               }
               if (typeof record.error === 'string' && record.error.trim()) {
@@ -330,6 +413,7 @@ export function NovaChat() {
         );
       } finally {
         setBusy(false);
+        setStatus({ kind: 'thinking', message: '' });
         stickToBottom.current = true;
         inputRef.current?.focus();
       }
@@ -424,7 +508,13 @@ export function NovaChat() {
               {messages
                 .filter((m) => m.id !== 0)
                 .map((m) => (
-                  <MessageBubble key={m.id} message={m} busy={busy} onRetry={retryLast} />
+                  <MessageBubble
+                    key={m.id}
+                    message={m}
+                    busy={busy}
+                    status={m.streaming ? status : null}
+                    onRetry={retryLast}
+                  />
                 ))}
               <div ref={bottomRef} />
             </div>
@@ -527,10 +617,12 @@ export function NovaChat() {
 function MessageBubble({
   message,
   busy,
+  status,
   onRetry,
 }: {
   message: Msg;
   busy: boolean;
+  status: { kind: ChatStatusKind; message: string } | null;
   onRetry: () => void;
 }) {
   const [copied, setCopied] = useState(false);
@@ -570,11 +662,19 @@ function MessageBubble({
         </p>
 
         {isThinking ? (
-          <span className="inline-flex items-center gap-2 py-1" aria-label="HiveMind is typing">
-            <span className="bolt-dot" />
-            <span className="bolt-dot" />
-            <span className="bolt-dot" />
-            <span className="font-mono text-[11px] text-muted-foreground">thinking…</span>
+          <span className="inline-flex items-center gap-2 py-1" aria-label="HiveMind is working">
+            {status?.kind === 'searching' ? (
+              <Search className="h-3.5 w-3.5 animate-pulse text-primary" aria-hidden="true" />
+            ) : (
+              <>
+                <span className="bolt-dot" />
+                <span className="bolt-dot" />
+                <span className="bolt-dot" />
+              </>
+            )}
+            <span className="font-mono text-[11px] text-muted-foreground">
+              {status?.message || 'thinking…'}
+            </span>
           </span>
         ) : message.failed ? (
           <div className="rounded-lg border border-destructive/35 bg-destructive/10 px-3.5 py-2.5 text-[13px] leading-6 text-foreground">
@@ -593,6 +693,38 @@ function MessageBubble({
               />
             )}
           </>
+        )}
+
+        {message.sources && message.sources.length > 0 && (
+          <div className="mt-2.5">
+            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground/60">
+              sources
+            </p>
+            <ul className="mt-1 space-y-0.5">
+              {message.sources.map((source, index) => (
+                <li key={source.url}>
+                  <a
+                    href={source.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group flex items-start gap-1.5 rounded px-1 py-0.5 text-[12px] leading-5 text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+                  >
+                    <span className="mt-px font-mono text-[10px] text-primary/80">
+                      [{index + 1}]
+                    </span>
+                    <span className="min-w-0 flex-1 truncate">{source.title}</span>
+                    <span className="hidden shrink-0 font-mono text-[10px] text-muted-foreground/50 sm:inline">
+                      {hostOf(source.url)}
+                    </span>
+                    <ArrowUpRight
+                      className="mt-0.5 h-3 w-3 shrink-0 text-muted-foreground/40 group-hover:text-primary"
+                      aria-hidden="true"
+                    />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
 
         {!isThinking && !message.streaming && (

@@ -107,6 +107,35 @@ export function takeChatQuota(userId: string): QuotaResult {
   return { ok: true, retryAfter: 0 };
 }
 
+/**
+ * Live-search budget. Each HiveMind question can trigger up to
+ * `NOVA.maxToolSearches` provider calls, and the free provider tier is small,
+ * so searches get their own ceiling on top of the chat quota. When the budget
+ * is gone the model still answers — just without a fresh web lookup.
+ */
+export const SEARCH_QUOTAS = {
+  daily: { max: 40, windowMs: DAY },
+  global: { max: 300, windowMs: DAY },
+} as const;
+
+/** Counts one real tool/search run. Returns false when the budget is spent. */
+export function takeSearchQuota(userId: string): boolean {
+  const now = Date.now();
+
+  const windows: Window[] = [
+    { key: `search:daily:${userId}`, scope: 'daily', ...SEARCH_QUOTAS.daily },
+    { key: 'search:global', scope: 'global', ...SEARCH_QUOTAS.global },
+  ];
+
+  for (const window of windows) {
+    if (!inspect(window, now).ok) return false;
+  }
+  for (const window of windows) record(window.key, now);
+  prune(now);
+
+  return true;
+}
+
 const activeRuns = new Map<string, number>();
 
 /**
