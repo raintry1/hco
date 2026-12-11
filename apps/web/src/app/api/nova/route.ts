@@ -5,7 +5,12 @@ import {
   loadChatHistory,
   saveChatTurn,
 } from '@/lib/chat-history';
-import { takeRateLimit } from '@/lib/rate-limit';
+import { checkChatRequest } from '@/lib/chat-guard';
+import {
+  beginChatRun,
+  takeChatQuota,
+  type ChatQuotaScope,
+} from '@/lib/rate-limit';
 import {
   NOVA,
   buildNovaMessages,
@@ -184,11 +189,13 @@ async function streamHiveMind(
   userId: string,
   query: string,
   history: NovaTurn[],
-  clientSignal: AbortSignal
+  clientSignal: AbortSignal,
+  onFinished: () => void
 ) {
   const key = process.env.HIVE_AI_KEY?.trim();
 
   if (!key) {
+    onFinished();
     return NextResponse.json(
       { error: 'AI not configured yet (server is missing HIVE_AI_KEY).' },
       { status: 500, headers: NO_STORE }
@@ -221,6 +228,7 @@ async function streamHiveMind(
   } catch (err) {
     clearTimeout(timer);
     clientSignal.removeEventListener('abort', abortUpstream);
+    onFinished();
     const aborted = err instanceof Error && err.name === 'AbortError';
     return NextResponse.json(
       {
@@ -235,6 +243,7 @@ async function streamHiveMind(
   if (!upstream.ok || !upstream.body) {
     clearTimeout(timer);
     clientSignal.removeEventListener('abort', abortUpstream);
+    onFinished();
     const raw = await upstream.text().catch(() => '');
     let payload: unknown = raw;
     try {
@@ -311,6 +320,7 @@ async function streamHiveMind(
       } finally {
         clearTimeout(timer);
         clientSignal.removeEventListener('abort', abortUpstream);
+        onFinished();
         try {
           out.close();
         } catch {
@@ -322,6 +332,7 @@ async function streamHiveMind(
     cancel() {
       clearTimeout(timer);
       clientSignal.removeEventListener('abort', abortUpstream);
+      onFinished();
       controller.abort();
       void reader.cancel().catch(() => {});
     },
@@ -336,6 +347,57 @@ function validate(query: string): string | null {
     return `Question is too long (max ${MAX_QUERY_LENGTH} characters).`;
   }
   return null;
+}
+
+/** 403 for callers that are not this site's browser app (see chat-guard). */
+function rejectForeignRequest(reason: string) {
+  return NextResponse.json({ error: reason }, { status: 403, headers: NO_STORE });
+}
+
+/** Friendly copy per quota window — no internal numbers leaked. */
+function quotaMessage(scope: ChatQuotaScope): string {
+  switch (scope) {
+    case 'burst':
+      return 'You are sending messages too quickly. Please wait a moment and try again.';
+    case 'hourly':
+      return 'Hourly HiveMind limit reached. Please try again later.';
+    case 'daily':
+      return 'Daily HiveMind limit reached. Please come back tomorrow.';
+    default:
+      return 'HiveMind is very busy right now. Please try again in a few minutes.';
+  }
+}
+
+function rejectQuota(scope: ChatQuotaScope, retryAfter: number) {
+  return NextResponse.json(
+    { error: quotaMessage(scope) },
+    { status: 429, headers: { ...NO_STORE, 'Retry-After': String(retryAfter) } }
+  );
+}
+
+/** Shared gate: signed-in + real browser call + quota + free generation slot. */
+function admit(request: Request, userId: string) {
+  const guard = checkChatRequest(request);
+  if (!guard.ok) {
+    return { response: rejectForeignRequest(guard.reason ?? 'Request rejected.') };
+  }
+
+  const quota = takeChatQuota(userId);
+  if (!quota.ok) {
+    return { response: rejectQuota(quota.scope ?? 'global', quota.retryAfter) };
+  }
+
+  const release = beginChatRun(userId);
+  if (!release) {
+    return {
+      response: NextResponse.json(
+        { error: 'Please wait for the current answer to finish before asking again.' },
+        { status: 429, headers: { ...NO_STORE, 'Retry-After': '5' } }
+      ),
+    };
+  }
+
+  return { release };
 }
 
 export async function POST(request: Request) {
@@ -360,38 +422,53 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: invalid }, { status: 400, headers: NO_STORE });
   }
 
-  // Paid upstream: cap how often one account can call it.
-  const limit = takeRateLimit(`nova:${session.user.id}`);
-  if (!limit.ok) {
-    return NextResponse.json(
-      {
-        error: `Too many messages in a short time. Please wait ${limit.retryAfter}s and try again.`,
-      },
-      {
-        status: 429,
-        headers: { ...NO_STORE, 'Retry-After': String(limit.retryAfter) },
-      }
-    );
-  }
+  // Browser-origin check, quotas and the single-flight lock all happen here.
+  const admitted = admit(request, session.user.id);
+  if ('response' in admitted) return admitted.response;
+  const release = admitted.release;
 
   // Server-side history is the source of truth. When the account has none yet,
   // import the browser cache once so an existing conversation is not lost.
-  let history = await loadChatHistory(session.user.id, NOVA.maxHistory);
-  if (history.length === 0) {
-    const incoming = readHistory(record.history);
-    if (incoming.length > 0) {
-      await importChatHistory(session.user.id, incoming, NOVA.maxHistory);
-      history = incoming.slice(-NOVA.maxHistory);
+  let history: NovaTurn[] = [];
+  try {
+    history = await loadChatHistory(session.user.id, NOVA.maxHistory);
+    if (history.length === 0) {
+      const incoming = readHistory(record.history);
+      if (incoming.length > 0) {
+        await importChatHistory(session.user.id, incoming, NOVA.maxHistory);
+        history = incoming.slice(-NOVA.maxHistory);
+      }
     }
+  } catch {
+    // Never leave the single-flight slot held after an unexpected storage error.
+    release();
+    return NextResponse.json(
+      { error: 'Could not load your conversation. Please try again.' },
+      { status: 500, headers: NO_STORE }
+    );
   }
 
   // The browser asks for SSE; plain callers (and GET) keep the JSON contract.
-  return record.stream === true
-    ? streamHiveMind(session.user.id, query, history, request.signal)
-    : askHiveMind(session.user.id, query, history);
+  if (record.stream === true) {
+    try {
+      return await streamHiveMind(session.user.id, query, history, request.signal, release);
+    } catch {
+      release();
+      return NextResponse.json(
+        { error: 'The AI request could not be started. Please try again.' },
+        { status: 502, headers: NO_STORE }
+      );
+    }
+  }
+
+  try {
+    return await askHiveMind(session.user.id, query, history);
+  } finally {
+    release();
+  }
 }
 
-/** Same contract over GET (?q=…) so the endpoint can be checked with curl. */
+/** Same contract over GET (?q=…) for the JSON fallback. */
 export async function GET(request: Request) {
   const session = await getSessionUser();
   if (!session) {
@@ -406,14 +483,19 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: invalid }, { status: 400, headers: NO_STORE });
   }
 
-  const limit = takeRateLimit(`nova:${session.user.id}`);
-  if (!limit.ok) {
-    return NextResponse.json(
-      { error: `Too many messages in a short time. Please wait ${limit.retryAfter}s and try again.` },
-      { status: 429, headers: { ...NO_STORE, 'Retry-After': String(limit.retryAfter) } }
-    );
-  }
+  const admitted = admit(request, session.user.id);
+  if ('response' in admitted) return admitted.response;
+  const release = admitted.release;
 
-  const history = await loadChatHistory(session.user.id, NOVA.maxHistory);
-  return askHiveMind(session.user.id, query, history);
+  try {
+    const history = await loadChatHistory(session.user.id, NOVA.maxHistory);
+    return await askHiveMind(session.user.id, query, history);
+  } catch {
+    return NextResponse.json(
+      { error: 'The AI request could not be completed. Please try again.' },
+      { status: 502, headers: NO_STORE }
+    );
+  } finally {
+    release();
+  }
 }
