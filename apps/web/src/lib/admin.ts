@@ -38,12 +38,17 @@ export function isAllowlistedAdminEmail(email?: string | null): boolean {
 
 /** Current session user + server client, or null when signed out. */
 export async function getSessionUser(): Promise<AdminSession | null> {
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
-  return { supabase, user };
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return null;
+    return { supabase, user };
+  } catch {
+    // Corrupt/forged cookies must read as "signed out", never as a 500.
+    return null;
+  }
 }
 
 /** True when the given user's profile row has role = 'admin'. */

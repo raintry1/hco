@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { usableCookies } from '@/lib/supabase/cookies';
 
 /**
  * Refreshes the Supabase auth session for every request and returns a
@@ -23,7 +24,7 @@ export async function updateSession(request: NextRequest) {
     {
       cookies: {
         getAll() {
-          return request.cookies.getAll();
+          return usableCookies(request.cookies.getAll());
         },
         setAll(cookiesToSet) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
@@ -42,7 +43,16 @@ export async function updateSession(request: NextRequest) {
   //
   // Calling getUser() refreshes the session automatically when it is about
   // to expire; the updated cookies are written via setAll above.
-  await supabase.auth.getUser();
+  //
+  // A forged or truncated auth cookie makes Supabase's cookie decoder throw
+  // ("Invalid UTF-8 sequence"). That used to bubble up as a 500 and also made
+  // Next try to append headers after the response had started. Treating the
+  // request as signed-out keeps every page and API healthy instead.
+  try {
+    await supabase.auth.getUser();
+  } catch {
+    // No usable session for this request; public routes still render.
+  }
 
   return supabaseResponse;
 }

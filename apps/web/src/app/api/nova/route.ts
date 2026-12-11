@@ -5,6 +5,7 @@ import {
   loadChatHistory,
   saveChatTurn,
 } from '@/lib/chat-history';
+import { takeRateLimit } from '@/lib/rate-limit';
 import {
   NOVA,
   buildNovaMessages,
@@ -35,7 +36,7 @@ const MAX_HISTORY_ITEMS = 24;
 // off so each token reaches the browser as it is generated.
 const SSE_HEADERS = {
   'Content-Type': 'text/event-stream; charset=utf-8',
-  'Cache-Control': 'no-cache, no-transform',
+  'Cache-Control': 'no-store, no-cache, no-transform',
   Connection: 'keep-alive',
   'X-Accel-Buffering': 'no',
 } as const;
@@ -359,6 +360,20 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: invalid }, { status: 400, headers: NO_STORE });
   }
 
+  // Paid upstream: cap how often one account can call it.
+  const limit = takeRateLimit(`nova:${session.user.id}`);
+  if (!limit.ok) {
+    return NextResponse.json(
+      {
+        error: `Too many messages in a short time. Please wait ${limit.retryAfter}s and try again.`,
+      },
+      {
+        status: 429,
+        headers: { ...NO_STORE, 'Retry-After': String(limit.retryAfter) },
+      }
+    );
+  }
+
   // Server-side history is the source of truth. When the account has none yet,
   // import the browser cache once so an existing conversation is not lost.
   let history = await loadChatHistory(session.user.id, NOVA.maxHistory);
@@ -389,6 +404,14 @@ export async function GET(request: Request) {
   const invalid = validate(query);
   if (invalid) {
     return NextResponse.json({ error: invalid }, { status: 400, headers: NO_STORE });
+  }
+
+  const limit = takeRateLimit(`nova:${session.user.id}`);
+  if (!limit.ok) {
+    return NextResponse.json(
+      { error: `Too many messages in a short time. Please wait ${limit.retryAfter}s and try again.` },
+      { status: 429, headers: { ...NO_STORE, 'Retry-After': String(limit.retryAfter) } }
+    );
   }
 
   const history = await loadChatHistory(session.user.id, NOVA.maxHistory);

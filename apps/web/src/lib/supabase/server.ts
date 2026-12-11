@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
+import { usableCookies } from '@/lib/supabase/cookies';
 
 /**
  * Server Supabase client.
@@ -18,7 +19,7 @@ export function createClient() {
     {
       cookies: {
         getAll() {
-          return cookieStore.getAll();
+          return usableCookies(cookieStore.getAll());
         },
         setAll(cookiesToSet) {
           try {
