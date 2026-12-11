@@ -107,11 +107,53 @@ export function NovaChat() {
 
   const starters = useMemo(() => NOVA_STARTERS, []);
 
-  // Restore this session's history once, on the client.
+  // Restore the conversation: paint the local cache immediately, then replace
+  // it with the server copy (per-account, survives a cleared browser). If the
+  // history table has not been applied yet the server reports persisted=false
+  // and the local cache stays visible.
   useEffect(() => {
+    let cancelled = false;
+
     const stored = loadStoredMessages();
     if (stored) setMessages([{ id: 0, role: 'nova', text: GREETING }, ...stored]);
     setRestored(true);
+
+    fetch('/api/nova/history', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: unknown) => {
+        if (cancelled || !data || typeof data !== 'object') return;
+        const payload = data as { messages?: unknown; persisted?: unknown };
+        if (payload.persisted !== true || !Array.isArray(payload.messages)) return;
+
+        const restoredFromServer = payload.messages
+          .filter((item): item is { role: string; content: string } => {
+            const row = item as { role?: unknown; content?: unknown };
+            return (
+              typeof row?.content === 'string' &&
+              (row.role === 'user' || row.role === 'assistant')
+            );
+          })
+          .map((row) => ({
+            id: messageId(),
+            role: row.role === 'user' ? ('user' as const) : ('nova' as const),
+            text: row.content,
+          }));
+
+        if (restoredFromServer.length === 0) return;
+        // Never overwrite a conversation the visitor already started meanwhile.
+        setMessages((prev) =>
+          prev.some((m) => m.role === 'user')
+            ? prev
+            : [{ id: 0, role: 'nova', text: GREETING }, ...restoredFromServer]
+        );
+      })
+      .catch(() => {
+        // Offline or blocked — the local cache above is still usable.
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Persist the session (excluding transient states) after every change.
@@ -228,6 +270,8 @@ export function NovaChat() {
     } catch {
       // ignore
     }
+    // Clear the server-side copy too; the local view is already reset.
+    void fetch('/api/nova/history', { method: 'DELETE', cache: 'no-store' }).catch(() => {});
     inputRef.current?.focus();
   };
 
@@ -370,7 +414,8 @@ export function NovaChat() {
       </Card>
 
       <p className="mt-3 text-center text-xs text-muted-foreground">
-        {NOVA.name} can make mistakes — verify important commands in a lab first. ·{' '}
+        {NOVA.name} can make mistakes — verify important commands in a lab first. Chat
+        history is saved to your account. ·{' '}
         <Link href="/scout" className="underline hover:text-foreground">
           Termux tutorials? Open Scout
         </Link>

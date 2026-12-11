@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/admin';
 import {
+  importChatHistory,
+  loadChatHistory,
+  saveChatTurn,
+} from '@/lib/chat-history';
+import {
   NOVA,
   buildNovaMessages,
   describeNovaError,
@@ -54,7 +59,7 @@ function readHistory(value: unknown): NovaTurn[] {
   return turns;
 }
 
-async function askHiveMind(query: string, history: NovaTurn[]) {
+async function askHiveMind(userId: string, query: string, history: NovaTurn[]) {
   const key = process.env.HIVE_AI_KEY?.trim();
 
   if (!key) {
@@ -105,6 +110,10 @@ async function askHiveMind(query: string, history: NovaTurn[]) {
       );
     }
 
+    // Persist the completed turn so the conversation survives this browser.
+    // A storage failure is logged by the helper and never blocks the reply.
+    await saveChatTurn(userId, query, reply);
+
     return NextResponse.json(
       { reply, identity: NOVA.identity, model: NOVA.model },
       { headers: NO_STORE }
@@ -154,7 +163,18 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: invalid }, { status: 400, headers: NO_STORE });
   }
 
-  return askHiveMind(query, readHistory(record.history));
+  // Server-side history is the source of truth. When the account has none yet,
+  // import the browser cache once so an existing conversation is not lost.
+  let history = await loadChatHistory(session.user.id, NOVA.maxHistory);
+  if (history.length === 0) {
+    const incoming = readHistory(record.history);
+    if (incoming.length > 0) {
+      await importChatHistory(session.user.id, incoming, NOVA.maxHistory);
+      history = incoming.slice(-NOVA.maxHistory);
+    }
+  }
+
+  return askHiveMind(session.user.id, query, history);
 }
 
 /** Same contract over GET (?q=…) so the endpoint can be checked with curl. */
@@ -172,5 +192,6 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: invalid }, { status: 400, headers: NO_STORE });
   }
 
-  return askHiveMind(query, []);
+  const history = await loadChatHistory(session.user.id, NOVA.maxHistory);
+  return askHiveMind(session.user.id, query, history);
 }
