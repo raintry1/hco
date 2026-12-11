@@ -162,11 +162,21 @@ export function NovaChat() {
         { id: pendingId, role: 'nova', text: '' },
       ]);
 
+      // The upstream keeps no session, so replay the recent turns (minus the
+      // greeting, failures and the pending bubble) to keep the context.
+      const history = messages
+        .filter((m) => m.id !== 0 && !m.failed && m.text.trim().length > 0)
+        .slice(-NOVA.maxHistory)
+        .map((m) => ({
+          role: m.role === 'nova' ? 'assistant' : 'user',
+          content: m.text,
+        }));
+
       try {
         const res = await fetch('/api/nova', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: query }),
+          body: JSON.stringify({ message: query, history }),
           cache: 'no-store',
         });
 
@@ -201,7 +211,7 @@ export function NovaChat() {
         inputRef.current?.focus();
       }
     },
-    [busy]
+    [busy, messages]
   );
 
   const retryLast = () => {

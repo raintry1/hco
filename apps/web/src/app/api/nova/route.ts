@@ -2,31 +2,64 @@ import { NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/admin';
 import {
   NOVA,
-  buildNovaUrl,
+  buildNovaMessages,
   describeNovaError,
   extractNovaText,
+  type NovaTurn,
 } from '@/lib/nova-config';
 
 // Server-side proxy for HiveMind.
 //
-// The browser only ever talks to this route: the Klyphic token is read from
-// the server-only KLYPHIC_TOKEN env var here, injected into the upstream URL,
-// and never returned to or required from the client. Same-origin calls also
-// remove any CORS surface.
+// The browser only ever talks to this route: the upstream API key is read from
+// the server-only HIVE_AI_KEY env var here, sent as a Bearer header, and never
+// returned to or required from the client. Same-origin calls also remove any
+// CORS surface, and the upstream session is stateless — callers replay the
+// recent turns, so the conversation still feels continuous.
 //
-// The route mirrors the login wall on /nova — only the signed-in session can
-// spend the shared AI quota.
+// The route mirrors the login wall on /hivemind — only the signed-in session
+// can spend the shared AI quota.
 export const dynamic = 'force-dynamic';
 
 const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 const MAX_QUERY_LENGTH = 2000;
+const MAX_TURN_LENGTH = 4000;
+const MAX_HISTORY_ITEMS = 24;
 
-async function askKlyphic(query: string) {
-  const token = process.env.KLYPHIC_TOKEN?.trim();
+/**
+ * Validates the replayed history. Only user/assistant turns with real text are
+ * kept, so a crafted body cannot inject a system message or a huge payload.
+ */
+function readHistory(value: unknown): NovaTurn[] {
+  if (!Array.isArray(value)) return [];
 
-  if (!token) {
+  const turns: NovaTurn[] = [];
+  for (const item of value.slice(-MAX_HISTORY_ITEMS)) {
+    if (!item || typeof item !== 'object') continue;
+    const record = item as Record<string, unknown>;
+
+    const role =
+      record.role === 'assistant' || record.role === 'nova'
+        ? ('assistant' as const)
+        : record.role === 'user'
+          ? ('user' as const)
+          : null;
+    if (!role) continue;
+
+    const raw = typeof record.content === 'string' ? record.content : record.text;
+    const content = typeof raw === 'string' ? raw.trim().slice(0, MAX_TURN_LENGTH) : '';
+    if (!content) continue;
+
+    turns.push({ role, content });
+  }
+  return turns;
+}
+
+async function askHiveMind(query: string, history: NovaTurn[]) {
+  const key = process.env.HIVE_AI_KEY?.trim();
+
+  if (!key) {
     return NextResponse.json(
-      { error: 'AI not configured yet (server is missing KLYPHIC_TOKEN).' },
+      { error: 'AI not configured yet (server is missing HIVE_AI_KEY).' },
       { status: 500, headers: NO_STORE }
     );
   }
@@ -35,13 +68,22 @@ async function askKlyphic(query: string) {
   const timer = setTimeout(() => controller.abort(), NOVA.timeoutMs);
 
   try {
-    const upstream = await fetch(buildNovaUrl(query, token), {
+    const upstream = await fetch(NOVA.endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${key}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: process.env.HIVE_AI_MODEL?.trim() || NOVA.model,
+        messages: buildNovaMessages(history, query),
+        stream: false,
+      }),
       signal: controller.signal,
       cache: 'no-store',
     });
 
-    // The API may answer with a plain string or with a JSON object — read the
-    // raw body first, then parse only if it actually is JSON.
+    // Read the raw body first, then parse only if it actually is JSON.
     const raw = await upstream.text();
     let payload: unknown = raw;
     try {
@@ -53,8 +95,8 @@ async function askKlyphic(query: string) {
     const reply = extractNovaText(payload);
 
     if (!upstream.ok || !reply) {
-      // Honest failure: the upstream message (e.g. "Invalid API Key") is passed
-      // on instead of a fabricated answer.
+      // Honest failure: the upstream message is passed on instead of a
+      // fabricated answer.
       return NextResponse.json(
         {
           error: `AI request failed (${upstream.status}): ${describeNovaError(payload)}`,
@@ -64,7 +106,7 @@ async function askKlyphic(query: string) {
     }
 
     return NextResponse.json(
-      { reply, identity: NOVA.identity, persona: NOVA.persona },
+      { reply, identity: NOVA.identity, model: NOVA.model },
       { headers: NO_STORE }
     );
   } catch (err) {
@@ -112,7 +154,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: invalid }, { status: 400, headers: NO_STORE });
   }
 
-  return askKlyphic(query);
+  return askHiveMind(query, readHistory(record.history));
 }
 
 /** Same contract over GET (?q=…) so the endpoint can be checked with curl. */
@@ -130,5 +172,5 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: invalid }, { status: 400, headers: NO_STORE });
   }
 
-  return askKlyphic(query);
+  return askHiveMind(query, []);
 }

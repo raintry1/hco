@@ -1,10 +1,13 @@
 /**
- * Nova AI configuration.
+ * HiveMind configuration.
  *
- * One place to change how HiveMind talks to the Klyphic API: endpoint, query
- * params, persona, timeout and response-shape handling. Nothing here is
- * secret — the API token lives in the server-only `KLYPHIC_TOKEN` env var and
- * is read inside the route handler (/api/nova), never in this file.
+ * One place to change how HiveMind talks to its upstream AI: endpoint, model,
+ * timeout, how much chat history is replayed, and response-shape handling.
+ * Nothing here is secret — the API key lives in the server-only `HIVE_AI_KEY`
+ * env var and is read inside the route handler (/api/nova), never in this file.
+ *
+ * The upstream is OpenAI-compatible (`POST /v1/chat/completions`) and keeps no
+ * server-side session, so the browser replays the recent turns on every call.
  */
 
 export const NOVA = {
@@ -14,25 +17,39 @@ export const NOVA = {
   identity: 'Hackers Colony AI',
 
   /** Upstream AI endpoint (called server-side only). */
-  endpoint: 'https://apis.klyphic.in/klygen',
-  /** The `persona` query param value. */
-  persona: 'uncensored',
+  endpoint: 'https://ai.thehackerofficialtho.workers.dev/v1/chat/completions',
+  /** Model name the worker expects. */
+  model: 'fast/default',
 
   /** Give slow generations room to finish. */
   timeoutMs: 90_000,
+  /** Maximum turns (messages) replayed to the stateless upstream. */
+  maxHistory: 12,
 
   /**
-   * The behaviour HiveMind is expected to show. Kept verbatim as product copy —
-   * it drives the welcome message and the starter prompts in the UI, while the
-   * upstream `persona` param selects the model behaviour server-side.
+   * The behaviour HiveMind is expected to show. Kept verbatim as product copy:
+   * it drives the welcome message and the starter prompts in the UI, and is
+   * sent as the system message on every upstream call.
    */
   personaPrompt: [
     'Answer clearly, factually, and directly.',
     'If it does not know something, say so honestly — never fabricate.',
     'Reply in English by default. If the user writes in Hindi or Hinglish, answer in that language instead.',
-    'Friendly, positive tone. Never use emojis in a reply.',
+    'Stay on topic: cybersecurity, Termux, Linux, programming and tech.',
   ],
 } as const;
+
+/**
+ * System message sent ahead of the replayed conversation. The explicit
+ * "no headers / signatures / emojis" rule is deliberate: this upstream worker
+ * injects its own branding line unless the instruction is overridden.
+ */
+export const NOVA_SYSTEM_PROMPT = [
+  `You are ${NOVA.name}, the ${NOVA.identity} assistant for Hackers Colony, a cybersecurity community.`,
+  ...NOVA.personaPrompt,
+  'Never use emojis. Never add headers, signatures, credit lines, branding tags or "Made by" text — start directly with the answer.',
+  'Format for a plain chat window: short paragraphs, "-" for lists, and wrap commands or code in single backticks. Do not use markdown headings, tables or fenced code blocks.',
+].join(' ');
 
 /** Starter prompts shown above the composer. */
 export const NOVA_STARTERS = [
@@ -46,9 +63,32 @@ export const NOVA_STARTERS = [
 /** localStorage key for the current chat session. */
 export const NOVA_HISTORY_KEY = 'hco-nova-chat-v1';
 
+/** One turn replayed to the upstream API. */
+export interface NovaTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
 /**
- * Keys an upstream JSON object may use for the assistant text. Klyphic may
- * answer with a plain string or with an object, so both are handled.
+ * Builds the OpenAI-style `messages` array: our system prompt, the last few
+ * turns (so HiveMind remembers the conversation), then the new question.
+ */
+export function buildNovaMessages(history: NovaTurn[], query: string) {
+  const recent = history
+    .filter((turn) => turn.content.trim().length > 0)
+    .slice(-NOVA.maxHistory);
+
+  return [
+    { role: 'system' as const, content: NOVA_SYSTEM_PROMPT },
+    ...recent.map((turn) => ({ role: turn.role, content: turn.content })),
+    { role: 'user' as const, content: query },
+  ];
+}
+
+/**
+ * Keys an upstream JSON object may use for the assistant text. The worker uses
+ * the OpenAI shape (`choices[0].message.content`), which is handled explicitly
+ * below; the rest are generic fallbacks so a provider swap keeps working.
  */
 export const NOVA_TEXT_KEYS = [
   'reply',
@@ -62,15 +102,6 @@ export const NOVA_TEXT_KEYS = [
   'data',
 ] as const;
 
-/** Builds the upstream URL with exactly: q, token, persona. */
-export function buildNovaUrl(query: string, token: string): string {
-  const url = new URL(NOVA.endpoint);
-  url.searchParams.set('q', query);
-  url.searchParams.set('token', token);
-  url.searchParams.set('persona', NOVA.persona);
-  return url.toString();
-}
-
 /**
  * Pulls the assistant text out of an upstream payload that may be a plain
  * string or an object. Returns null when nothing usable is present.
@@ -83,6 +114,26 @@ export function extractNovaText(data: unknown): string | null {
 
   if (data && typeof data === 'object') {
     const record = data as Record<string, unknown>;
+
+    // OpenAI-style chat completion: choices[0].message.content, with
+    // reasoning_content as a fallback for reasoner models.
+    const choices = record.choices;
+    if (Array.isArray(choices) && choices.length > 0) {
+      const message = (choices[0] as Record<string, unknown> | null)?.message;
+      if (message && typeof message === 'object') {
+        const m = message as Record<string, unknown>;
+        for (const key of ['content', 'reasoning_content']) {
+          const value = m[key];
+          if (typeof value === 'string' && value.trim()) return value.trim();
+        }
+      }
+    }
+
+    // Responses-API shape.
+    if (typeof record.output_text === 'string' && record.output_text.trim()) {
+      return record.output_text.trim();
+    }
+
     for (const key of NOVA_TEXT_KEYS) {
       const value = record[key];
       if (typeof value === 'string' && value.trim()) return value.trim();
@@ -107,6 +158,11 @@ export function describeNovaError(data: unknown): string {
     for (const key of ['error', 'message', 'detail', 'reason']) {
       const value = record[key];
       if (typeof value === 'string' && value.trim()) return value.trim();
+      // OpenAI errors nest as { error: { message } }.
+      if (value && typeof value === 'object') {
+        const nested = describeNovaError(value);
+        if (nested !== 'unknown upstream error') return nested;
+      }
     }
     return JSON.stringify(data).slice(0, 300);
   }
