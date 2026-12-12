@@ -7,6 +7,9 @@ import { BlogCard } from '@/components/cards/blog-card';
 import { CoverImage } from '@/components/blog/cover-image';
 import { CategoryIcon } from '@/components/cards/category-icon';
 import { getPosts, getCategories } from '@/lib/api';
+import { getLatestVideos } from '@/lib/youtube';
+import { LatestVideos } from '@/components/videos/latest-videos';
+import { NewVideoBanner } from '@/components/videos/new-video-banner';
 import { HCO_TOOLS, HCO_TOOL_COUNT } from '@/lib/hco-tools';
 import { pageMetadata, siteConfig } from '@/lib/site-config';
 
@@ -98,6 +101,12 @@ export default async function HomePage() {
   // when the archive is short the sections shrink instead of showing blanks.
   const [allPosts, categories] = await Promise.all([getPosts(), getCategories()]);
 
+  // Newest uploads from the YouTube channel. The list is cached in-process, so
+  // this costs nothing when the section below asks for it again. An empty list
+  // hides both the banner and the section.
+  const videos = await getLatestVideos(4);
+  const newVideo = videos[0]?.isNew ? videos[0] : null;
+
   const latest = [...allPosts].sort(
     (a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
   );
@@ -137,6 +146,9 @@ export default async function HomePage() {
 
   return (
     <div className="flex flex-col">
+      {/* ── New video alert ──────────────────────────────────────────── */}
+      <NewVideoBanner video={newVideo} />
+
       {/* ── Hero ─────────────────────────────────────────────────────── */}
       <section
         className="pb-8 pt-12 text-center lg:pt-16"
@@ -219,6 +231,9 @@ export default async function HomePage() {
           ))}
         </dl>
       </section>
+
+      {/* ── Latest videos ────────────────────────────────────────────── */}
+      <LatestVideos />
 
       {/* ── Featured ─────────────────────────────────────────────────── */}
       {featured && (
