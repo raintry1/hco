@@ -1,6 +1,6 @@
 import { Play, Youtube } from 'lucide-react';
 import { VideoThumb } from '@/components/videos/video-thumb';
-import { getLatestVideos } from '@/lib/youtube';
+import { getLatestVideos, YOUTUBE_CHANNELS } from '@/lib/youtube';
 import { siteConfig } from '@/lib/site-config';
 
 /**
@@ -39,6 +39,22 @@ export async function LatestVideos({ limit = 4 }: { limit?: number }) {
           </a>
         </div>
 
+        {/* All three channels, so a visitor can follow the one they care about. */}
+        <div className="mb-4 flex flex-wrap gap-2">
+          {YOUTUBE_CHANNELS.map((channel) => (
+            <a
+              key={channel.short}
+              href={channel.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 font-mono text-[9.5px] font-bold uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:border-primary hover:text-primary"
+            >
+              <Youtube className="h-3 w-3" aria-hidden="true" />
+              {channel.short}
+            </a>
+          ))}
+        </div>
+
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.35fr_1fr]">
           <a
             href={lead.watchUrl}
@@ -72,7 +88,7 @@ export async function LatestVideos({ limit = 4 }: { limit?: number }) {
 
             <span className="flex flex-col gap-1.5 p-4">
               <span className="font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-primary">
-                Latest upload
+                {lead.channelName}
               </span>
               <span className="line-clamp-2 text-[15px] font-bold leading-snug tracking-tight transition-colors group-hover:text-primary">
                 {lead.title}
@@ -108,7 +124,7 @@ export async function LatestVideos({ limit = 4 }: { limit?: number }) {
                       {video.title}
                     </span>
                     <span className="font-mono text-[9.5px] text-muted-foreground">
-                      {meta(video)}
+                      {video.channelShort} · {meta(video)}
                     </span>
                   </span>
                 </a>

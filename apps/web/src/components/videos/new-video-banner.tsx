@@ -11,6 +11,8 @@ export interface NewVideoTeaser {
   title: string;
   watchUrl: string;
   publishedLabel?: string;
+  /** "Tech" / "Linux" / "Termux" — which channel uploaded it. */
+  channelShort?: string;
 }
 
 /**
@@ -64,6 +66,9 @@ export function NewVideoBanner({ video }: { video: NewVideoTeaser | null }) {
         >
           <span className="flex items-center gap-2 font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-primary">
             New video live
+            {video.channelShort && (
+              <span className="text-muted-foreground">· {video.channelShort}</span>
+            )}
             {video.publishedLabel && (
               <span className="text-muted-foreground">· {video.publishedLabel}</span>
             )}

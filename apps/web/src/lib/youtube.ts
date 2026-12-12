@@ -1,23 +1,24 @@
 /**
- * Latest uploads from the Hackers Colony YouTube channel.
+ * Latest uploads from the three Hackers Colony YouTube channels.
  *
- * SERVER ONLY. Two data paths, picked automatically:
+ * SERVER ONLY. Two data paths, picked automatically per channel:
  *
  *   1. YOUTUBE_API_KEY set → the official YouTube Data API v3 (exact ISO
- *      timestamps, quota 1 unit per poll). Recommended when available.
+ *      timestamps, quota 1 unit per channel per poll). Recommended.
  *   2. No key → the public channel page, parsed from its embedded
  *      `ytInitialData` payload. The Atom RSS endpoint is not used because
  *      YouTube answers it with 503 from datacenter IPs.
  *
- * Either way the result is cached in-process for 30 minutes, so a busy site
- * costs YouTube two requests an hour. When YouTube is unreachable the last
- * good list is served; with no list at all the UI simply hides the section —
- * nothing is invented and no stale title is presented as new.
+ * Uploads from every channel are merged into one newest-first list. The result
+ * is cached in-process for 30 minutes, so a busy site costs YouTube a handful
+ * of requests an hour. When a channel is unreachable the others still render;
+ * when none can be read the last good list is served, and with no list at all
+ * the UI hides the section — nothing is invented and no stale title is
+ * presented as new.
  */
 
-const DEFAULT_CHANNEL_ID = 'UCEey4KPWqWGGktb4Me8exeA';
 const CACHE_TTL_MS = 30 * 60 * 1000;
-/** After a failed fetch, sit out this long before trying YouTube again. */
+/** After every channel failed, sit out this long before trying again. */
 const FAILURE_TTL_MS = 5 * 60 * 1000;
 /** A video counts as "new" for this long after upload. */
 export const NEW_VIDEO_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -27,6 +28,15 @@ const MAX_VIDEOS = 12;
 const BROWSER_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
+/** The official channels, in the order they should ever be listed. */
+const CHANNELS = [
+  { id: 'UCEey4KPWqWGGktb4Me8exeA', name: 'Hackers Colony Tech', short: 'Tech' },
+  { id: 'UCXnBZRpLD7QzcJsUKBF-cKw', name: 'Hackers Colony Linux', short: 'Linux' },
+  { id: 'UCdoWbP5TmqnrbpenTF7npSA', name: 'Hackers Colony Termux', short: 'Termux' },
+] as const;
+
+type Channel = (typeof CHANNELS)[number];
+
 /** One video, already shaped for the UI. */
 export interface YoutubeVideo {
   id: string;
@@ -35,6 +45,10 @@ export interface YoutubeVideo {
   watchUrl: string;
   /** Stable thumbnail URL (i.ytimg.com). */
   thumbnail: string;
+  /** Channel this upload belongs to. */
+  channelName: string;
+  channelShort: string;
+  channelUrl: string;
   /** "4:52" when the list exposes it. */
   duration?: string;
   /** "1.9 thousand views" when the list exposes it. */
@@ -47,12 +61,20 @@ export interface YoutubeVideo {
   isNew: boolean;
 }
 
+/** A video plus the sort key used to merge channels (never sent to the UI). */
+interface ParsedVideo extends YoutubeVideo {
+  sortKey: number;
+}
+
 let cache: { at: number; videos: YoutubeVideo[] } | null = null;
 let failedAt = 0;
 
-function channelId(): string {
-  return (process.env.YOUTUBE_CHANNEL_ID ?? '').trim() || DEFAULT_CHANNEL_ID;
-}
+/** Channel links for the UI, so the section can list all three. */
+export const YOUTUBE_CHANNELS = CHANNELS.map((channel) => ({
+  name: channel.name,
+  short: channel.short,
+  url: `https://www.youtube.com/channel/${channel.id}`,
+}));
 
 function apiKey(): string {
   return (process.env.YOUTUBE_API_KEY ?? '').trim();
@@ -66,7 +88,7 @@ function str(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-/** Reads a nested property by path, returning '' when any step is missing. */
+/** Reads a nested property by path, returning undefined when a step is missing. */
 function dig(node: unknown, path: string[]): unknown {
   let current: unknown = node;
   for (const key of path) {
@@ -110,8 +132,13 @@ function relativeDays(label: string): number | null {
   const short = text.match(/(\d+)\s*([smhdw])\s+ago/);
   if (short) {
     const n = Number(short[1]);
-    const perUnit: Record<string, number> =
-      { s: 1 / 86400, m: 1 / 1440, h: 1 / 24, d: 1, w: 7 };
+    const perUnit: Record<string, number> = {
+      s: 1 / 86400,
+      m: 1 / 1440,
+      h: 1 / 24,
+      d: 1,
+      w: 7,
+    };
     const factor = perUnit[short[2]];
     return factor === undefined ? null : n * factor;
   }
@@ -138,47 +165,67 @@ function isVideoId(value: string): boolean {
   return /^[A-Za-z0-9_-]{11}$/.test(value);
 }
 
-function toVideo(input: {
-  id: string;
-  title: string;
-  duration?: string;
-  viewsLabel?: string;
-  publishedLabel?: string;
-  publishedAt?: string;
-}): YoutubeVideo | null {
+function toVideo(
+  channel: Channel,
+  input: {
+    id: string;
+    title: string;
+    duration?: string;
+    viewsLabel?: string;
+    publishedLabel?: string;
+    publishedAt?: string;
+  }
+): ParsedVideo | null {
   if (!isVideoId(input.id)) return null;
   const title = cleanTitle(input.title);
   if (!title) return null;
 
-  const isNew = input.publishedAt
-    ? Date.now() - new Date(input.publishedAt).getTime() <= NEW_VIDEO_WINDOW_MS
-    : input.publishedLabel
-      ? isNewUpload(input.publishedLabel)
-      : false;
+  const exact = input.publishedAt ? new Date(input.publishedAt).getTime() : Number.NaN;
+  const hasExact = !Number.isNaN(exact);
+  const days = input.publishedLabel ? relativeDays(input.publishedLabel) : null;
+
+  const isNew = hasExact
+    ? Date.now() - exact <= NEW_VIDEO_WINDOW_MS
+    : days !== null && days * 24 * 60 * 60 * 1000 <= NEW_VIDEO_WINDOW_MS;
+
+  // Cross-channel ordering needs a number: exact timestamps when the API is
+  // configured, otherwise "now minus the relative age" — coarse but enough to
+  // interleave "3 hours ago" above "2 months ago". Unknown ages sort last.
+  const sortKey = hasExact ? exact : days !== null ? Date.now() - days * 86400000 : 0;
 
   return {
     id: input.id,
     title,
     watchUrl: `https://www.youtube.com/watch?v=${input.id}`,
     thumbnail: `https://i.ytimg.com/vi/${input.id}/hqdefault.jpg`,
+    channelName: channel.name,
+    channelShort: channel.short,
+    channelUrl: `https://www.youtube.com/channel/${channel.id}`,
     ...(input.duration ? { duration: input.duration } : {}),
     ...(input.viewsLabel ? { viewsLabel: input.viewsLabel } : {}),
     ...(input.publishedLabel ? { publishedLabel: input.publishedLabel } : {}),
     ...(input.publishedAt ? { publishedAt: input.publishedAt } : {}),
     isNew,
+    sortKey,
   };
 }
 
 /** Current YouTube grid layout: one `lockupViewModel` per video card. */
-function parseLockup(node: unknown): YoutubeVideo | null {
+function parseLockup(node: unknown, channel: Channel): ParsedVideo | null {
   if (!isRecord(node)) return null;
   const type = str(node.contentType);
   if (type && type !== 'LOCKUP_CONTENT_TYPE_VIDEO') return null;
 
-  const id = str(node.contentId);
-
   const labels: string[] = [];
-  for (const row of asArray(dig(node, ['metadata', 'lockupMetadataViewModel', 'metadata', 'contentMetadataViewModel', 'metadataRows']))) {
+  for (const row of asArray(
+    dig(node, [
+      'metadata',
+      'lockupMetadataViewModel',
+      'metadata',
+      'contentMetadataViewModel',
+      'metadataRows',
+    ])
+  )) {
     for (const part of asArray(dig(row, ['metadataParts']))) {
       const label = str(dig(part, ['accessibilityLabel'])) || str(dig(part, ['text', 'content']));
       if (label) labels.push(label);
@@ -198,8 +245,8 @@ function parseLockup(node: unknown): YoutubeVideo | null {
     labels.find((label) => /\bago\b/i.test(label) && !/view/i.test(label)) ??
     labels.find((label) => /\b(streamed|premiere|scheduled)\b/i.test(label));
 
-  return toVideo({
-    id,
+  return toVideo(channel, {
+    id: str(node.contentId),
     title: str(dig(node, ['metadata', 'lockupMetadataViewModel', 'title', 'content'])),
     ...(duration ? { duration } : {}),
     ...(viewsLabel ? { viewsLabel } : {}),
@@ -208,17 +255,16 @@ function parseLockup(node: unknown): YoutubeVideo | null {
 }
 
 /** Older layout still served to some clients: `videoRenderer`. */
-function parseLegacyRenderer(node: unknown): YoutubeVideo | null {
+function parseLegacyRenderer(node: unknown, channel: Channel): ParsedVideo | null {
   if (!isRecord(node)) return null;
   const id = str(node.videoId);
   const title =
-    str(dig(node, ['title', 'simpleText'])) ||
-    str(dig(node, ['title', 'runs', '0', 'text']));
+    str(dig(node, ['title', 'simpleText'])) || str(dig(node, ['title', 'runs', '0', 'text']));
   const publishedLabel = str(dig(node, ['publishedTimeText', 'simpleText']));
   const viewsLabel = str(dig(node, ['viewCountText', 'simpleText']));
   const duration = str(dig(node, ['lengthText', 'simpleText']));
 
-  return toVideo({
+  return toVideo(channel, {
     id,
     title,
     ...(duration ? { duration } : {}),
@@ -245,30 +291,30 @@ function readInitialData(html: string): unknown {
 }
 
 /** Walks the payload, collecting video cards in page order. */
-function collectVideos(node: unknown, out: YoutubeVideo[]): void {
+function collectVideos(node: unknown, channel: Channel, out: ParsedVideo[]): void {
   if (Array.isArray(node)) {
-    for (const child of node) collectVideos(child, out);
+    for (const child of node) collectVideos(child, channel, out);
     return;
   }
   if (!isRecord(node)) return;
 
   const lockup = node.lockupViewModel;
   if (lockup !== undefined) {
-    const video = parseLockup(lockup);
+    const video = parseLockup(lockup, channel);
     if (video) out.push(video);
   }
   const renderer = node.videoRenderer;
   if (renderer !== undefined) {
-    const video = parseLegacyRenderer(renderer);
+    const video = parseLegacyRenderer(renderer, channel);
     if (video) out.push(video);
   }
 
-  for (const value of Object.values(node)) collectVideos(value, out);
+  for (const value of Object.values(node)) collectVideos(value, channel, out);
 }
 
-function unique(videos: YoutubeVideo[]): YoutubeVideo[] {
+function uniqueById(videos: ParsedVideo[]): ParsedVideo[] {
   const seen = new Set<string>();
-  const out: YoutubeVideo[] = [];
+  const out: ParsedVideo[] = [];
   for (const video of videos) {
     if (seen.has(video.id)) continue;
     seen.add(video.id);
@@ -278,12 +324,12 @@ function unique(videos: YoutubeVideo[]): YoutubeVideo[] {
 }
 
 /** Official API path. Returns null when the key is absent or the call fails. */
-async function fetchViaApi(limit: number): Promise<YoutubeVideo[] | null> {
+async function fetchViaApi(channel: Channel, limit: number): Promise<ParsedVideo[] | null> {
   const key = apiKey();
   if (!key) return null;
 
-  // The uploads playlist of a channel is its UC id with the "UC" prefix as "UU".
-  const uploads = channelId().replace(/^UC/, 'UU');
+  // A channel's uploads playlist is its UC id with the "UC" prefix as "UU".
+  const uploads = channel.id.replace(/^UC/, 'UU');
   const url = new URL('https://www.googleapis.com/youtube/v3/playlistItems');
   url.searchParams.set('part', 'snippet,contentDetails');
   url.searchParams.set('playlistId', uploads);
@@ -299,9 +345,11 @@ async function fetchViaApi(limit: number): Promise<YoutubeVideo[] | null> {
   const json = (await res.json()) as unknown;
   const items = asArray(dig(json, ['items']));
 
-  const videos: YoutubeVideo[] = [];
+  const videos: ParsedVideo[] = [];
   for (const item of items) {
-    const videoId = str(dig(item, ['contentDetails', 'videoId'])) || str(dig(item, ['snippet', 'resourceId', 'videoId']));
+    const videoId =
+      str(dig(item, ['contentDetails', 'videoId'])) ||
+      str(dig(item, ['snippet', 'resourceId', 'videoId']));
     const publishedAt = str(dig(item, ['snippet', 'publishedAt']));
     const parsedDate = publishedAt ? new Date(publishedAt) : null;
     const label =
@@ -312,7 +360,7 @@ async function fetchViaApi(limit: number): Promise<YoutubeVideo[] | null> {
           )
         : undefined;
 
-    const video = toVideo({
+    const video = toVideo(channel, {
       id: videoId,
       title: str(dig(item, ['snippet', 'title'])),
       ...(publishedAt ? { publishedAt } : {}),
@@ -325,8 +373,8 @@ async function fetchViaApi(limit: number): Promise<YoutubeVideo[] | null> {
 }
 
 /** Public channel page path — no key needed. */
-async function fetchViaChannelPage(limit: number): Promise<YoutubeVideo[] | null> {
-  const res = await fetch(`https://www.youtube.com/channel/${channelId()}/videos`, {
+async function fetchViaChannelPage(channel: Channel, limit: number): Promise<ParsedVideo[] | null> {
+  const res = await fetch(`https://www.youtube.com/channel/${channel.id}/videos`, {
     cache: 'no-store',
     headers: {
       'User-Agent': BROWSER_UA,
@@ -341,15 +389,39 @@ async function fetchViaChannelPage(limit: number): Promise<YoutubeVideo[] | null
   const data = readInitialData(html);
   if (!data) return null;
 
-  const found: YoutubeVideo[] = [];
-  collectVideos(data, found);
-  const videos = unique(found).slice(0, Math.max(1, limit));
+  const found: ParsedVideo[] = [];
+  collectVideos(data, channel, found);
+  const videos = uniqueById(found).slice(0, Math.max(1, limit));
   return videos.length > 0 ? videos : null;
 }
 
 /**
- * Newest uploads first. Never throws: on failure the last good list is
- * returned, and with no list the caller renders nothing.
+ * Reads one channel, API first, page second. Never throws.
+ *
+ * YouTube occasionally answers 503 to parallel page requests from datacenter
+ * IPs, which would silently drop a channel for the whole cache window, so a
+ * failed read is retried once after a short pause.
+ */
+async function fetchChannel(channel: Channel, limit: number): Promise<ParsedVideo[]> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const videos =
+        (await fetchViaApi(channel, limit)) ?? (await fetchViaChannelPage(channel, limit)) ?? [];
+      if (videos.length > 0) return videos;
+    } catch {
+      // Fall through to the retry below.
+    }
+    if (attempt === 0) {
+      await new Promise((resolve) => setTimeout(resolve, 350));
+    }
+  }
+  return [];
+}
+
+/**
+ * Newest uploads across every channel, merged newest-first. Never throws: on
+ * total failure the last good list is returned, and with no list the caller
+ * renders nothing.
  */
 export async function getLatestVideos(limit = 6): Promise<YoutubeVideo[]> {
   const want = Math.min(Math.max(limit, 1), MAX_VIDEOS);
@@ -362,23 +434,32 @@ export async function getLatestVideos(limit = 6): Promise<YoutubeVideo[]> {
     return cache ? cache.videos.slice(0, want) : [];
   }
 
-  try {
-    const videos = (await fetchViaApi(want)) ?? (await fetchViaChannelPage(want));
-    if (!videos) throw new Error('no videos parsed');
+  // One request per channel, in parallel: a dead channel must not hide the
+  // other two.
+  const perChannel = await Promise.all(CHANNELS.map((channel) => fetchChannel(channel, want)));
 
-    cache = { at: now, videos };
-    failedAt = 0;
-    return videos.slice(0, want);
-  } catch (error) {
+  const merged = uniqueById(perChannel.flat()).sort((a, b) => b.sortKey - a.sortKey);
+  if (merged.length === 0) {
     failedAt = now;
-    const reason =
-      error instanceof Error && error.name === 'TimeoutError' ? 'timeout' : 'fetch failed';
-    console.warn('[youtube] latest videos unavailable:', reason);
+    console.warn('[youtube] no channel could be read; keeping the previous list');
     return cache ? cache.videos.slice(0, want) : [];
   }
+
+  if (perChannel.some((videos) => videos.length === 0)) {
+    console.warn('[youtube] one or more channels returned nothing');
+  }
+
+  const videos: YoutubeVideo[] = merged.slice(0, want).map(({ sortKey, ...video }) => {
+    void sortKey;
+    return video;
+  });
+
+  cache = { at: now, videos };
+  failedAt = 0;
+  return videos;
 }
 
-/** True when this channel has a cached upload that is still "new". */
+/** True when the newest cached upload is still inside the new-video window. */
 export async function getNewVideo(): Promise<YoutubeVideo | null> {
   const [video] = await getLatestVideos(1);
   return video && video.isNew ? video : null;
