@@ -13,6 +13,7 @@ import {
   Bot,
   ShieldCheck,
   Search,
+  ChevronDown,
 } from 'lucide-react';
 import {
   NOVA,
@@ -80,18 +81,30 @@ function renderText(text: string): string {
 function readSources(value: unknown): SourceLink[] {
   if (!Array.isArray(value)) return [];
   const sources: SourceLink[] = [];
+  const seen = new Set<string>();
   for (const item of value.slice(0, 8)) {
     const row = item as { title?: unknown; url?: unknown };
     if (typeof row?.title !== 'string' || typeof row?.url !== 'string') continue;
+    if (row.url.length > 2048 || seen.has(row.url)) continue;
     try {
       const url = new URL(row.url);
       if (url.protocol !== 'http:' && url.protocol !== 'https:') continue;
     } catch {
       continue;
     }
-    sources.push({ title: row.title, url: row.url });
+    seen.add(row.url);
+    const title = row.title.replace(/\s+/g, ' ').trim().slice(0, 200);
+    sources.push({
+      title: /^https?:\/\//i.test(title) ? hostOf(row.url) : title,
+      url: row.url,
+    });
   }
   return sources;
+}
+
+/** Favicon URL for one source host (DuckDuckGo's public icon service). */
+function faviconUrl(host: string): string {
+  return `https://icons.duckduckgo.com/ip3/${encodeURIComponent(host)}.ico`;
 }
 
 function hostOf(url: string): string {
@@ -696,35 +709,7 @@ function MessageBubble({
         )}
 
         {message.sources && message.sources.length > 0 && (
-          <div className="mt-2.5">
-            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground/60">
-              sources
-            </p>
-            <ul className="mt-1 space-y-0.5">
-              {message.sources.map((source, index) => (
-                <li key={source.url}>
-                  <a
-                    href={source.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="group flex items-start gap-1.5 rounded px-1 py-0.5 text-[12px] leading-5 text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
-                  >
-                    <span className="mt-px font-mono text-[10px] text-primary/80">
-                      [{index + 1}]
-                    </span>
-                    <span className="min-w-0 flex-1 truncate">{source.title}</span>
-                    <span className="hidden shrink-0 font-mono text-[10px] text-muted-foreground/50 sm:inline">
-                      {hostOf(source.url)}
-                    </span>
-                    <ArrowUpRight
-                      className="mt-0.5 h-3 w-3 shrink-0 text-muted-foreground/40 group-hover:text-primary"
-                      aria-hidden="true"
-                    />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <SourcePill sources={message.sources} />
         )}
 
         {!isThinking && !message.streaming && (
@@ -758,6 +743,115 @@ function MessageBubble({
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/** One host icon, with a letter fallback when the favicon cannot load. */
+function HostIcon({ host }: { host: string }) {
+  const [failed, setFailed] = useState(false);
+
+  if (failed) {
+    return (
+      <span className="flex h-full w-full items-center justify-center bg-muted font-mono text-[10px] uppercase text-muted-foreground">
+        {host.charAt(0)}
+      </span>
+    );
+  }
+
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={faviconUrl(host)}
+      alt=""
+      width={16}
+      height={16}
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      className="h-4 w-4"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+/**
+ * Collapsed source pill: stacked favicons plus a count, matching the compact
+ * source chips used by the other assistant. Tapping it expands the numbered
+ * list; nothing loads until the answer is complete, and favicons are requested
+ * without a referrer.
+ */
+function SourcePill({ sources }: { sources: SourceLink[] }) {
+  const [open, setOpen] = useState(false);
+
+  const hosts = useMemo(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const source of sources) {
+      const host = hostOf(source.url);
+      if (seen.has(host)) continue;
+      seen.add(host);
+      list.push(host);
+      if (list.length === 3) break;
+    }
+    return list;
+  }, [sources]);
+
+  return (
+    <div className="mt-2.5">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-card/60 py-1 pl-1 pr-2.5 text-[11px] text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+      >
+        <span className="flex items-center">
+          {hosts.map((host, index) => (
+            <span
+              key={host}
+              className={`relative inline-flex h-6 w-6 items-center justify-center overflow-hidden rounded-full border-2 border-[hsl(var(--background))] bg-card ${
+                index > 0 ? '-ml-2' : ''
+              }`}
+              style={{ zIndex: hosts.length - index }}
+            >
+              <HostIcon host={host} />
+            </span>
+          ))}
+        </span>
+        <span>
+          {sources.length} {sources.length === 1 ? 'source' : 'sources'}
+        </span>
+        <ChevronDown
+          className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`}
+          aria-hidden="true"
+        />
+      </button>
+
+      {open && (
+        <ul className="mt-1.5 space-y-0.5">
+          {sources.map((source, index) => (
+            <li key={source.url}>
+              <a
+                href={source.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group flex items-start gap-1.5 rounded px-1 py-0.5 text-[12px] leading-5 text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+              >
+                <span className="mt-px font-mono text-[10px] text-primary/80">
+                  [{index + 1}]
+                </span>
+                <span className="min-w-0 flex-1 truncate">{source.title}</span>
+                <span className="hidden shrink-0 font-mono text-[10px] text-muted-foreground/50 sm:inline">
+                  {hostOf(source.url)}
+                </span>
+                <ArrowUpRight
+                  className="mt-0.5 h-3 w-3 shrink-0 text-muted-foreground/40 group-hover:text-primary"
+                  aria-hidden="true"
+                />
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

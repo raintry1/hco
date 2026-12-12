@@ -18,6 +18,7 @@
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
+const MONTH = 30 * DAY;
 
 /**
  * Per-account ceilings. A normal reader sends a handful of questions per
@@ -75,8 +76,10 @@ function record(key: string, now: number) {
 
 function prune(now: number) {
   if (buckets.size <= MAX_KEYS) return;
+  // Monthly buckets must survive: a search made two days ago still counts
+  // against the provider's monthly allowance.
   buckets.forEach((hits, key) => {
-    if (hits.length === 0 || hits[hits.length - 1] <= now - DAY) buckets.delete(key);
+    if (hits.length === 0 || hits[hits.length - 1] <= now - MONTH) buckets.delete(key);
   });
 }
 
@@ -109,13 +112,21 @@ export function takeChatQuota(userId: string): QuotaResult {
 
 /**
  * Live-search budget. Each HiveMind question can trigger up to
- * `NOVA.maxToolSearches` provider calls, and the free provider tier is small,
- * so searches get their own ceiling on top of the chat quota. When the budget
- * is gone the model still answers — just without a fresh web lookup.
+ * `NOVA.maxToolSearches` provider calls and the free Tavily tier is 1,000
+ * searches per month, so searches get their own ceilings on top of the chat
+ * quota. Values are per Node process; with two PM2 workers the effective
+ * ceiling is roughly double, which the monthly default still stays under.
+ * When a budget is spent the model answers from its own knowledge instead.
  */
+function envLimit(name: string, fallback: number): number {
+  const raw = Number(process.env[name]);
+  return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : fallback;
+}
+
 export const SEARCH_QUOTAS = {
-  daily: { max: 40, windowMs: DAY },
-  global: { max: 300, windowMs: DAY },
+  userDaily: { max: envLimit('SEARCH_USER_DAILY_LIMIT', 15), windowMs: DAY },
+  daily: { max: envLimit('SEARCH_DAILY_LIMIT', 60), windowMs: DAY },
+  monthly: { max: envLimit('SEARCH_MONTHLY_LIMIT', 400), windowMs: MONTH },
 } as const;
 
 /** Counts one real tool/search run. Returns false when the budget is spent. */
@@ -123,8 +134,9 @@ export function takeSearchQuota(userId: string): boolean {
   const now = Date.now();
 
   const windows: Window[] = [
-    { key: `search:daily:${userId}`, scope: 'daily', ...SEARCH_QUOTAS.daily },
-    { key: 'search:global', scope: 'global', ...SEARCH_QUOTAS.global },
+    { key: `search:user:${userId}`, scope: 'daily', ...SEARCH_QUOTAS.userDaily },
+    { key: 'search:global:daily', scope: 'global', ...SEARCH_QUOTAS.daily },
+    { key: 'search:global:monthly', scope: 'global', ...SEARCH_QUOTAS.monthly },
   ];
 
   for (const window of windows) {

@@ -6,6 +6,14 @@ const nextConfig = {
   // "Cannot find module '.next/server/app/...'". See ../../deploy.sh.
   distDir: process.env.NEXT_DIST_DIR || '.next',
   images: {
+    // SVG stays disabled (the default): SVG through the optimizer is a known
+    // RCE vector, and no content on this site needs it.
+    dangerouslyAllowSVG: false,
+    // WebP only. AVIF decoding through the optimizer has had remote-code
+    // execution advisories in this Next.js line; WebP keeps covers small and
+    // removes that parser from the request path. Browsers that ask for AVIF
+    // simply receive WebP.
+    formats: ['image/webp'],
     // Only the hosts that actually serve post covers. A wildcard here is the
     // documented vector for the Next image-optimizer DoS advisory, so the
     // allow-list is deliberately narrow. Admin uploads land on the Supabase

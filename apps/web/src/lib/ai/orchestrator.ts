@@ -152,6 +152,59 @@ async function streamRound(
   let finish: string | null = null;
   let buffer = '';
 
+  const consumeEvent = (event: string) => {
+    for (const line of event.split('\n')) {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith('data:')) continue;
+      const data = trimmed.slice(5).trim();
+      if (!data || data === '[DONE]') continue;
+
+      let payload: unknown;
+      try {
+        payload = JSON.parse(data);
+      } catch {
+        continue;
+      }
+
+      const choices = (payload as { choices?: unknown }).choices;
+      if (!Array.isArray(choices) || choices.length === 0) continue;
+      const choice = choices[0] as {
+        delta?: unknown;
+        finish_reason?: unknown;
+      } | null;
+      if (!choice) continue;
+
+      const delta = choice.delta;
+      if (delta && typeof delta === 'object') {
+        const record = delta as { content?: unknown; tool_calls?: unknown };
+
+        if (typeof record.content === 'string' && record.content) {
+          content += record.content;
+          if (options.streamDeltas) options.onDelta?.(record.content);
+        }
+
+        if (Array.isArray(record.tool_calls)) {
+          for (const raw of record.tool_calls) {
+            const part = raw as {
+              index?: unknown;
+              id?: unknown;
+              function?: { name?: unknown; arguments?: unknown };
+            };
+            const index = typeof part.index === 'number' ? part.index : 0;
+            const slot = (calls[index] ??= { id: '', name: '', arguments: '' });
+            if (typeof part.id === 'string' && part.id) slot.id = part.id;
+            if (typeof part.function?.name === 'string') slot.name += part.function.name;
+            if (typeof part.function?.arguments === 'string') {
+              slot.arguments += part.function.arguments;
+            }
+          }
+        }
+      }
+
+      if (typeof choice.finish_reason === 'string') finish = choice.finish_reason;
+    }
+  };
+
   try {
     for (;;) {
       const { done, value } = await reader.read();
@@ -161,63 +214,14 @@ async function streamRound(
 
       let boundary = buffer.indexOf('\n\n');
       while (boundary !== -1) {
-        const event = buffer.slice(0, boundary);
+        consumeEvent(buffer.slice(0, boundary));
         buffer = buffer.slice(boundary + 2);
-
-        for (const line of event.split('\n')) {
-          const trimmed = line.trim();
-          if (!trimmed.startsWith('data:')) continue;
-          const data = trimmed.slice(5).trim();
-          if (!data || data === '[DONE]') continue;
-
-          let payload: unknown;
-          try {
-            payload = JSON.parse(data);
-          } catch {
-            continue;
-          }
-
-          const choices = (payload as { choices?: unknown }).choices;
-          if (!Array.isArray(choices) || choices.length === 0) continue;
-          const choice = choices[0] as {
-            delta?: unknown;
-            finish_reason?: unknown;
-          } | null;
-          if (!choice) continue;
-
-          const delta = choice.delta;
-          if (delta && typeof delta === 'object') {
-            const record = delta as { content?: unknown; tool_calls?: unknown };
-
-            if (typeof record.content === 'string' && record.content) {
-              content += record.content;
-              if (options.streamDeltas) options.onDelta?.(record.content);
-            }
-
-            if (Array.isArray(record.tool_calls)) {
-              for (const raw of record.tool_calls) {
-                const part = raw as {
-                  index?: unknown;
-                  id?: unknown;
-                  function?: { name?: unknown; arguments?: unknown };
-                };
-                const index = typeof part.index === 'number' ? part.index : 0;
-                const slot = (calls[index] ??= { id: '', name: '', arguments: '' });
-                if (typeof part.id === 'string' && part.id) slot.id = part.id;
-                if (typeof part.function?.name === 'string') slot.name += part.function.name;
-                if (typeof part.function?.arguments === 'string') {
-                  slot.arguments += part.function.arguments;
-                }
-              }
-            }
-          }
-
-          if (typeof choice.finish_reason === 'string') finish = choice.finish_reason;
-        }
-
         boundary = buffer.indexOf('\n\n');
       }
     }
+
+    // A provider may end without the final blank line; do not drop that frame.
+    if (buffer.trim()) consumeEvent(buffer);
   } finally {
     void reader.cancel().catch(() => {});
   }
@@ -297,6 +301,8 @@ const MAX_SEARCHES = NOVA.maxToolSearches;
 
 /** Maximum sources shown and stored for one answer. */
 const MAX_PUBLIC_SOURCES = 8;
+/** Maximum sources from one site across all search rounds. */
+const MAX_SOURCES_PER_HOST = 2;
 
 export async function runHiveMind(input: {
   userId: string;
@@ -368,15 +374,26 @@ export async function runHiveMind(input: {
     });
 
     if (outcome.sources.length > 0) {
+      const perHost = new Map<string, number>();
+      for (const existing of sources) {
+        const host = existing.host;
+        perHost.set(host, (perHost.get(host) ?? 0) + 1);
+      }
+
       for (const item of outcome.sources) {
         if (sources.length >= MAX_PUBLIC_SOURCES) break;
         if (seen.has(item.url)) continue;
+
+        const host = hostOf(item.url);
+        if ((perHost.get(host) ?? 0) >= MAX_SOURCES_PER_HOST) continue;
+
         seen.add(item.url);
+        perHost.set(host, (perHost.get(host) ?? 0) + 1);
         sources.push({
           index: sources.length + 1,
           title: item.title,
           url: item.url,
-          host: hostOf(item.url),
+          host,
         });
       }
       hooks.onSources?.(sources.slice());

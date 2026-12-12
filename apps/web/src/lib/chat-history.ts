@@ -125,13 +125,17 @@ function readSources(value: unknown): ChatSource[] {
   for (const item of raw.slice(0, 8)) {
     const row = item as { title?: unknown; url?: unknown };
     if (typeof row?.title !== 'string' || typeof row?.url !== 'string') continue;
+    if (row.url.length > 2048) continue;
     try {
       const url = new URL(row.url);
       if (url.protocol !== 'http:' && url.protocol !== 'https:') continue;
     } catch {
       continue;
     }
-    sources.push({ title: row.title.slice(0, 200), url: row.url });
+    sources.push({
+      title: row.title.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200),
+      url: row.url,
+    });
   }
   return sources;
 }

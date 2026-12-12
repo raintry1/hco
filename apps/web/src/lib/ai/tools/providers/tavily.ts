@@ -13,6 +13,7 @@ import type { SearchProvider } from './search-provider';
 const ENDPOINT = 'https://api.tavily.com/search';
 const MAX_RESULTS = 5;
 const MAX_SNIPPET = 500;
+const MAX_URL = 2048;
 const REQUEST_TIMEOUT_MS = 8000;
 
 interface TavilyResult {
@@ -22,16 +23,23 @@ interface TavilyResult {
   published_date?: unknown;
 }
 
+/** Collapses whitespace and strips control characters from untrusted text. */
 function cleanText(value: unknown, max: number): string {
   if (typeof value !== 'string') return '';
-  return value.replace(/\s+/g, ' ').trim().slice(0, max);
+  return value
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max);
 }
 
+/** Only absolute http(s) URLs of a sane length, with the fragment removed. */
 function safeUrl(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
+  if (typeof value !== 'string' || value.length > MAX_URL) return null;
   try {
     const url = new URL(value);
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    url.hash = '';
     return url.toString();
   } catch {
     return null;
@@ -82,13 +90,16 @@ export function createTavilyProvider(apiKey: string): SearchProvider {
           const url = safeUrl(item.url);
           if (!url || seen.has(url)) continue;
 
-          const title = cleanText(item.title, 200) || new URL(url).host;
+          const title = cleanText(item.title, 200);
+          const host = new URL(url).host.replace(/^www\./, '');
+          // Some sources use the raw URL as their title; show the site instead.
+          const displayTitle = !title || /^https?:\/\//i.test(title) ? host : title;
           const snippet = cleanText(item.content, MAX_SNIPPET);
           if (!snippet) continue;
 
           seen.add(url);
           results.push({
-            title,
+            title: displayTitle,
             url,
             snippet,
             publishedAt: cleanText(item.published_date, 40) || undefined,

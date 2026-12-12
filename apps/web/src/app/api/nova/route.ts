@@ -125,11 +125,14 @@ async function askHiveMind(userId: string, query: string, history: NovaTurn[]) {
     );
   } catch (err) {
     const aborted = err instanceof Error && err.name === 'AbortError';
+    // Keep internal details (upstream status text, URLs) out of the response;
+    // log them server-side where operators can see them.
+    if (!aborted) console.error('[nova] request failed:', err instanceof Error ? err.message : err);
     return NextResponse.json(
       {
         error: aborted
           ? 'The AI took too long to respond. Please try again.'
-          : `AI request failed: ${err instanceof Error ? err.message : 'unknown error'}`,
+          : 'The AI service is temporarily unavailable. Please try again.',
       },
       { status: aborted ? 504 : 502, headers: NO_STORE }
     );
@@ -206,12 +209,12 @@ function streamHiveMind(
         }
       } catch (err) {
         const aborted = err instanceof Error && err.name === 'AbortError';
+        // Same rule as the JSON path: details stay in the server log.
+        if (!aborted) console.error('[nova] stream failed:', err instanceof Error ? err.message : err);
         send({
           error: aborted
             ? 'The AI took too long to respond. Please try again.'
-            : err instanceof Error
-              ? err.message
-              : 'AI request failed: unknown error',
+            : 'The AI service is temporarily unavailable. Please try again.',
         });
       } finally {
         clearTimeout(timer);

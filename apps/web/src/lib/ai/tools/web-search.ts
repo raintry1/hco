@@ -56,6 +56,50 @@ function readQuery(input: unknown): string {
   return query;
 }
 
+/** At most this many results from one host, so one site cannot fill the list. */
+const MAX_PER_HOST = 2;
+const MAX_RESULTS = 5;
+const MAX_URL = 2048;
+
+/**
+ * Deduplicates by canonical URL and caps results per host. Without this, a
+ * query like "rea github" used to return five near-identical pages from the
+ * same domain, which wasted context and looked broken in the source list.
+ */
+function diversify(results: ToolResultItem[]): ToolResultItem[] {
+  const seen = new Set<string>();
+  const perHost = new Map<string, number>();
+  const out: ToolResultItem[] = [];
+
+  for (const item of results) {
+    if (typeof item.url !== 'string' || item.url.length > MAX_URL) continue;
+
+    let url: URL;
+    try {
+      url = new URL(item.url);
+    } catch {
+      continue;
+    }
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') continue;
+    url.hash = '';
+
+    const canonical = url.toString();
+    if (seen.has(canonical)) continue;
+
+    // Treat www.example.com and example.com as one site for the cap.
+    const host = url.host.replace(/^www\./, '');
+    const used = perHost.get(host) ?? 0;
+    if (used >= MAX_PER_HOST) continue;
+
+    seen.add(canonical);
+    perHost.set(host, used + 1);
+    out.push({ ...item, url: canonical });
+    if (out.length >= MAX_RESULTS) break;
+  }
+
+  return out;
+}
+
 export const webSearchTool: ToolDefinition = {
   name: 'web_search',
   description:
@@ -95,7 +139,8 @@ export const webSearchTool: ToolDefinition = {
       throw new ToolError('empty', 'The web search returned no usable results.');
     }
 
-    writeCache(key, results);
-    return { tool: 'web_search', provider: provider.id, query, results };
+    const diverse = diversify(results);
+    writeCache(key, diverse);
+    return { tool: 'web_search', provider: provider.id, query, results: diverse };
   },
 };
