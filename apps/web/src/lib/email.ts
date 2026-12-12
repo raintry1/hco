@@ -210,6 +210,15 @@ async function sendViaFormSubmit(to: string, mail: OwnerMail): Promise<boolean> 
 }
 
 /**
+ * Logs a delivery result. Only the backend name is written — never the
+ * recipient, the comment, or credentials.
+ */
+function logResult(ok: boolean, backend: string): boolean {
+  if (ok) console.log(`[email] owner alert accepted by ${backend}`);
+  return ok;
+}
+
+/**
  * Sends one owner alert. Returns true when a backend accepted the message.
  * Never throws: callers are request handlers that must not fail because mail
  * is unavailable.
@@ -224,9 +233,9 @@ async function sendOwnerMail(mail: OwnerMail): Promise<boolean> {
   const to = recipient();
 
   try {
-    if (hasResend()) return await sendViaResend(to, mail);
-    if (hasSmtp()) return await sendViaSmtp(to, mail);
-    if (hasFormSubmit()) return await sendViaFormSubmit(to, mail);
+    if (hasResend()) return logResult(await sendViaResend(to, mail), 'resend');
+    if (hasSmtp()) return logResult(await sendViaSmtp(to, mail), 'smtp');
+    if (hasFormSubmit()) return logResult(await sendViaFormSubmit(to, mail), 'formsubmit');
     return false;
   } catch (error) {
     // Never log the message body or credentials.
