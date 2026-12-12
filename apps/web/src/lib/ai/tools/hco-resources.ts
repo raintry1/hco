@@ -33,11 +33,6 @@ const STOPWORDS = new Set([
   'the', 'a', 'an', 'of', 'for', 'and', 'or', 'to', 'in', 'on', 'with', 'all',
   'some', 'any', 'please', 'me', 'my', 'ke', 'ka', 'ki', 'ko', 'hai', 'hain',
   'batao', 'bata', 'do', 'karo', 'kro', 'chahiye', 'recommend', 'suggest',
-  // Channel-shaped words: "youtube channel ka link do" must not be read as a
-  // request for the "Surprise Links" tool just because it says "links".
-  'link', 'links', 'url', 'urls', 'handle', 'handles', 'page', 'pages',
-  'profile', 'account', 'official', 'socials', 'video', 'videos', 'upload',
-  'uploads', 'id',
 ]);
 
 /** Light synonym expansion so Hinglish/short forms still match a tool. */
@@ -147,10 +142,29 @@ export const hcoResourcesTool: ToolDefinition = {
       ? HCO_TOOLS.filter((tool) => tool.category === category)
       : HCO_TOOLS;
 
+    // A token names a catalog topic only when it appears in a category, a tool
+    // name or a language. Descriptions are how ranking finds *related* tools,
+    // but a generic word that merely sits in one description ("links") must
+    // not turn "youtube channel links" into a request for that tool.
+    const isCatalogTopic = (token: string): boolean => {
+      const words = SYNONYMS[token] ?? [token];
+      return HCO_TOOLS.some((tool) => {
+        const taxonomy = `${tool.name} ${tool.category} ${tool.language ?? ''}`
+          .toLowerCase()
+          .replace(/[_/]+/g, ' ');
+        return words.some((word) => containsWord(taxonomy, word));
+      });
+    };
+    const topicTokens = tokens.filter(isCatalogTopic);
+
+    // On a channel question only topic tokens are searched: "youtube osint"
+    // still finds the OSINT tools, while "youtube channel" finds none.
+    const searchTokens = channelAsk ? topicTokens : tokens;
+
     // Each token becomes a group (the token plus its synonyms). A tool scores
     // one point per group it matches anywhere in its searchable text; requiring
     // every token would fail for broad questions like "termux osint tools".
-    const groups = tokens.map((token) => SYNONYMS[token] ?? [token]);
+    const groups = searchTokens.map((token) => SYNONYMS[token] ?? [token]);
 
     const ranked =
       groups.length === 0
@@ -171,9 +185,11 @@ export const hcoResourcesTool: ToolDefinition = {
             .sort((a, b) => b.score - a.score || byPopularity(a.tool, b.tool))
             .map((entry) => entry.tool);
 
-    // If the query was only channel words (e.g. "youtube") there is no tool to
-    // list — the answer comes from the channel block below, not from tools.
-    const channelOnly = channelAsk && (tokens.length === 0 || ranked.length === 0);
+    // If the question was about channels and no word pointed at a catalog
+    // topic, there is no tool to list — the answer comes from the channel
+    // block below. The topic test is derived from the catalog itself, so no
+    // keyword list has to be maintained.
+    const channelOnly = channelAsk && (topicTokens.length === 0 || ranked.length === 0);
     const fallback = groups.length > 0 && ranked.length === 0 && !channelAsk;
     const list = channelOnly ? [] : ranked.length > 0 ? ranked : base;
     const top = [...list].sort(byPopularity).slice(0, MAX_RESULTS);
