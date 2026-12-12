@@ -23,6 +23,18 @@ export const HCO_SOCIALS: HcoSocial[] = [
     url: siteConfig.links.youtube,
   },
   {
+    label: 'YouTube Linux',
+    handle: '@hackers_colony_linux',
+    icon: 'youtube',
+    url: siteConfig.links.youtubeLinux,
+  },
+  {
+    label: 'YouTube Termux',
+    handle: '@hackers_colony_termux',
+    icon: 'youtube',
+    url: siteConfig.links.youtubeTermux,
+  },
+  {
     label: 'Instagram',
     handle: '@hackers_colony_official',
     icon: 'instagram',

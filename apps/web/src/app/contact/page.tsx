@@ -11,7 +11,9 @@ export const metadata: Metadata = pageMetadata({
 
 const channels = [
   { icon: Mail, label: 'Email', value: 'hackerscolonynew@gmail.com', href: 'mailto:hackerscolonynew@gmail.com' },
-  { icon: Youtube, label: 'YouTube', value: '@hackers_colony_tech', href: siteConfig.links.youtube },
+  { icon: Youtube, label: 'YouTube · Tech', value: '@hackers_colony_tech', href: siteConfig.links.youtube },
+  { icon: Youtube, label: 'YouTube · Linux', value: '@hackers_colony_linux', href: siteConfig.links.youtubeLinux },
+  { icon: Youtube, label: 'YouTube · Termux', value: '@hackers_colony_termux', href: siteConfig.links.youtubeTermux },
   { icon: Instagram, label: 'Instagram', value: '@hackers_colony_official', href: siteConfig.links.instagram },
   { icon: Twitter, label: 'X (Twitter)', value: '@Hackers_Colony', href: siteConfig.links.twitter },
   { icon: Github, label: 'GitHub', value: 'Hackerscolonyofficial', href: siteConfig.links.github },

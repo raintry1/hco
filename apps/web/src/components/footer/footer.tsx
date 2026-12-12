@@ -32,7 +32,9 @@ export function Footer() {
     ],
     Community: [
       { label: 'Discord', href: siteConfig.links.discord, external: true },
-      { label: 'YouTube', href: siteConfig.links.youtube, external: true },
+      { label: 'YouTube · Tech', href: siteConfig.links.youtube, external: true },
+      { label: 'YouTube · Linux', href: siteConfig.links.youtubeLinux, external: true },
+      { label: 'YouTube · Termux', href: siteConfig.links.youtubeTermux, external: true },
       { label: 'Instagram', href: siteConfig.links.instagram, external: true },
       { label: 'X (Twitter)', href: siteConfig.links.twitter, external: true },
       { label: 'GitHub', href: siteConfig.links.github, external: true },

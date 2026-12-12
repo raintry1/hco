@@ -24,6 +24,8 @@ export const siteConfig = {
     facebook: 'https://www.facebook.com/share/1YUtNK5PX2/',
     instagram: 'https://instagram.com/hackers_colony_official',
     youtube: 'https://youtube.com/@hackers_colony_tech',
+    youtubeLinux: 'https://youtube.com/@hackers_colony_linux',
+    youtubeTermux: 'https://youtube.com/@hackers_colony_termux',
     email: 'mailto:hackerscolonynew@gmail.com',
   },
   navItems: [

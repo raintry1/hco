@@ -33,6 +33,11 @@ const STOPWORDS = new Set([
   'the', 'a', 'an', 'of', 'for', 'and', 'or', 'to', 'in', 'on', 'with', 'all',
   'some', 'any', 'please', 'me', 'my', 'ke', 'ka', 'ki', 'ko', 'hai', 'hain',
   'batao', 'bata', 'do', 'karo', 'kro', 'chahiye', 'recommend', 'suggest',
+  // Channel-shaped words: "youtube channel ka link do" must not be read as a
+  // request for the "Surprise Links" tool just because it says "links".
+  'link', 'links', 'url', 'urls', 'handle', 'handles', 'page', 'pages',
+  'profile', 'account', 'official', 'socials', 'video', 'videos', 'upload',
+  'uploads', 'id',
 ]);
 
 /** Light synonym expansion so Hinglish/short forms still match a tool. */
