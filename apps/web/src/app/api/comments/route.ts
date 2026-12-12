@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
 import { getAdminSession } from '@/lib/admin';
+import { sendCommentAlert } from '@/lib/email';
 import {
   COMMENT_FIELDS,
   COMMENT_RATE_LIMIT,
@@ -123,7 +124,7 @@ export async function POST(req: NextRequest) {
   // Author identity: the caller's own profile row, never request data.
   const { data: profile } = await supabase
     .from('profiles')
-    .select('display_name, avatar_url')
+    .select('display_name, avatar_url, role')
     .eq('id', user.id)
     .maybeSingle();
 
@@ -205,6 +206,23 @@ export async function POST(req: NextRequest) {
     }
   } catch {
     // A notification failure must never lose the comment itself.
+  }
+
+  // Owner alert by email (hackerscolonynew@gmail.com by default). Members can
+  // only write top-level comments — replies are admin-only — so this covers
+  // exactly "a member posted something". Admin comments are skipped: they are
+  // already visible in the admin panel and mailing them would be noise.
+  // Fire-and-forget, so provider latency never delays the commenter's response.
+  if (!parentId && (profile?.role as string | undefined) !== 'admin') {
+    sendCommentAlert({
+      postSlug: post.slug as string,
+      postTitle:
+        typeof post.title === 'string' ? post.title : (post.slug as string),
+      authorName: displayName as string,
+      authorEmail: user.email ?? null,
+      authorCreatedAt: user.created_at ?? null,
+      body,
+    });
   }
 
   const { data: created } = await supabase
