@@ -8,7 +8,6 @@ import {
   BOLT_RULES,
   BOLT_WELCOME,
   boltSuggestionStrip,
-  escapeBoltText,
   formatBoltHtml,
   resolveBoltReply,
 } from '@/lib/bolt-bot';

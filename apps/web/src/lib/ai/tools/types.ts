@@ -28,11 +28,16 @@ export interface ToolResultItem {
 export interface ToolExecution {
   /** Tool name, e.g. `web_search`. */
   tool: string;
-  /** Backend that answered, e.g. `tavily`. */
+  /** Backend that answered, e.g. `tavily` or `hco`. */
   provider: string;
   /** The exact query that was run. */
   query: string;
   results: ToolResultItem[];
+  /**
+   * Trusted text prepended to local-tool output (catalog page, official links,
+   * totals). Never populated from the public web.
+   */
+  context?: string;
 }
 
 /** OpenAI `tools[]` entry for one function tool. */
@@ -51,6 +56,11 @@ export interface ToolDefinition {
   description: string;
   /** JSON schema for the call arguments. */
   parameters: Record<string, unknown>;
+  /**
+   * `search` calls an external provider and consumes the live-search budget;
+   * `local` reads bundled site data and costs nothing. Defaults to `search`.
+   */
+  kind?: 'search' | 'local';
   /** False when the server is not configured for this tool (e.g. no API key). */
   available: () => boolean;
   run: (input: unknown, context: ToolContext) => Promise<ToolExecution>;

@@ -22,6 +22,7 @@ import {
   describeNovaError,
   extractNovaText,
 } from '@/lib/nova-config';
+import { ChatMarkdown } from './chat-markdown';
 
 /** One cited web source shown under an answer. */
 interface SourceLink {
@@ -49,32 +50,6 @@ let nextId = 1;
 
 function messageId() {
   return nextId++;
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-/**
- * Minimal, safe renderer: everything is HTML-escaped first, then a small set of
- * markdown-ish tokens (bold, inline code, links, line breaks) is wrapped in
- * tags we control. No raw HTML from the model ever reaches the DOM.
- */
-function renderText(text: string): string {
-  return escapeHtml(text)
-    .replace(/\*\*([^*\n]+)\*\*/g, '<strong class="font-semibold text-foreground">$1</strong>')
-    .replace(/`([^`\n]+)`/g, '<code class="rounded border border-border bg-muted/60 px-1 py-0.5 font-mono text-[0.85em]">$1</code>')
-    .replace(/\\n/g, '<br>')
-    .replace(/\n/g, '<br>')
-    .replace(/(https?:\/\/[^\s<]+|www\.[^\s<]+)/g, (url) => {
-      const href = url.startsWith('http') ? url : `https://${url}`;
-      return `<a href="${href}" target="_blank" rel="noopener noreferrer" class="text-primary underline underline-offset-2">${url}</a>`;
-    });
 }
 
 /** Validates a sources array from storage or the API; drops malformed rows. */
@@ -695,10 +670,7 @@ function MessageBubble({
           </div>
         ) : (
           <>
-            <div
-              className="break-words text-[15px] leading-7 text-foreground/95"
-              dangerouslySetInnerHTML={{ __html: renderText(message.text) }}
-            />
+            <ChatMarkdown text={message.text} />
             {message.streaming && (
               <span
                 className="ml-0.5 inline-block h-4 w-[7px] animate-pulse rounded-[1px] bg-primary/80 align-text-bottom"

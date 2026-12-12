@@ -1,6 +1,7 @@
 import { NOVA, buildNovaMessages, describeNovaError, type NovaTurn } from '@/lib/nova-config';
 import { takeSearchQuota } from '@/lib/rate-limit';
 import { formatSearchResults } from './search-context';
+import { formatLocalToolResults } from './tool-context';
 import { availableTools, getTool, toolSchemas } from './tools/registry';
 import { ToolError, type ToolCall } from './tools/types';
 
@@ -245,6 +246,8 @@ async function streamRound(
 interface ToolOutcome {
   content: string;
   sources: Array<{ title: string; url: string }>;
+  /** Search tools consume the provider budget; local tools do not. */
+  kind: 'search' | 'local';
 }
 
 /** Runs one tool call and always returns a string the model can read. */
@@ -255,43 +258,56 @@ async function runTool(
 ): Promise<ToolOutcome> {
   const tool = getTool(call.name);
   if (!tool) {
-    return { content: `Error: unknown tool "${call.name}".`, sources: [] };
+    return { content: `Error: unknown tool "${call.name}".`, sources: [], kind: 'local' };
   }
   if (!tool.available()) {
-    return { content: `Error: "${call.name}" is not configured on this server.`, sources: [] };
+    return {
+      content: `Error: "${call.name}" is not configured on this server.`,
+      sources: [],
+      kind: tool.kind ?? 'search',
+    };
   }
+
+  const kind = tool.kind ?? 'search';
 
   let input: unknown;
   try {
     input = call.arguments.trim() ? JSON.parse(call.arguments) : {};
   } catch {
-    return { content: 'Error: tool arguments were not valid JSON.', sources: [] };
+    return { content: 'Error: tool arguments were not valid JSON.', sources: [], kind };
   }
 
-  // Search calls have their own daily budget: the free provider tier is small,
-  // and the per-account chat quota alone would allow too many lookups.
-  if (!takeSearchQuota(userId)) {
+  // Only live searches consume the provider budget: the free tier is small and
+  // the per-account chat quota alone would allow too many lookups. Local tools
+  // read bundled data and must stay available even when the budget is spent.
+  if (kind === 'search' && !takeSearchQuota(userId)) {
     return {
       content:
         'Error: the daily live-search budget is exhausted. Answer from your own ' +
         'knowledge and tell the user the web check was unavailable.',
       sources: [],
+      kind,
     };
   }
 
   try {
     const execution = await tool.run(input, { signal });
     return {
-      content: formatSearchResults(execution),
+      content:
+        kind === 'search'
+          ? formatSearchResults(execution)
+          : formatLocalToolResults(execution),
       sources: execution.results.map((result) => ({ title: result.title, url: result.url })),
+      kind,
     };
   } catch (error) {
     const message = error instanceof ToolError ? error.message : 'unexpected tool failure';
     return {
       content:
         `Error: ${call.name} failed (${message}). Answer from your own knowledge ` +
-        'and tell the user the web check failed.',
+        `${kind === 'search' ? 'and tell the user the web check failed.' : ''}`,
       sources: [],
+      kind,
     };
   }
 }
@@ -322,11 +338,14 @@ export async function runHiveMind(input: {
   const seen = new Set<string>();
   const hasTools = availableTools().length > 0;
   let searches = 0;
+  let toolRuns = 0;
+  /** Local lookups do not use search budget, but still need a hard stop. */
+  const MAX_TOOL_RUNS = MAX_SEARCHES + 4;
 
   hooks.onStatus?.('thinking', 'Thinking…');
 
-  for (let round = 0; round < MAX_SEARCHES + 2; round += 1) {
-    const allowTools = hasTools && searches < MAX_SEARCHES;
+  for (let round = 0; round < MAX_TOOL_RUNS + 2; round += 1) {
+    const allowTools = hasTools && searches < MAX_SEARCHES && toolRuns < MAX_TOOL_RUNS;
 
     const result = await streamRound(messages, {
       tools: allowTools,
@@ -349,7 +368,11 @@ export async function runHiveMind(input: {
     const call = result.toolCalls[0];
     hooks.onStatus?.(
       'searching',
-      call.name === 'web_search' ? 'Searching the web…' : 'Running a tool…'
+      call.name === 'web_search'
+        ? 'Searching the web…'
+        : call.name === 'hco_resources'
+          ? 'Looking up Hackers Colony tools…'
+          : 'Running a tool…'
     );
 
     messages.push({
@@ -385,7 +408,15 @@ export async function runHiveMind(input: {
         if (seen.has(item.url)) continue;
 
         const host = hostOf(item.url);
-        if ((perHost.get(host) ?? 0) >= MAX_SOURCES_PER_HOST) continue;
+        // The 2-per-site cap exists to stop a search engine filling the list
+        // with one domain. Catalog links are all on github.com, so local tools
+        // are exempt and use the overall 8-source cap instead.
+        if (
+          outcome.kind === 'search' &&
+          (perHost.get(host) ?? 0) >= MAX_SOURCES_PER_HOST
+        ) {
+          continue;
+        }
 
         seen.add(item.url);
         perHost.set(host, (perHost.get(host) ?? 0) + 1);
@@ -399,7 +430,8 @@ export async function runHiveMind(input: {
       hooks.onSources?.(sources.slice());
     }
 
-    searches += 1;
+    searches += outcome.kind === 'search' ? 1 : 0;
+    toolRuns += 1;
   }
 
   // Budget used or the model produced nothing usable: ask one last time with
@@ -408,7 +440,7 @@ export async function runHiveMind(input: {
   messages.push({
     role: 'user',
     content:
-      'Answer the question now using the conversation and any search results above. ' +
+      'Answer the question now using the conversation and any search or tool results above. ' +
       'Do not call tools.',
   });
 

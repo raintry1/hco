@@ -1,4 +1,5 @@
 import type { ToolDefinition, ToolSchema } from './types';
+import { hcoResourcesTool } from './hco-resources';
 import { webSearchTool } from './web-search';
 
 /**
@@ -8,7 +9,10 @@ import { webSearchTool } from './web-search';
  * these schemas to the model, and only these names can be executed. An unknown
  * name from the model is rejected, not looked up dynamically.
  */
-const registry = new Map<string, ToolDefinition>([[webSearchTool.name, webSearchTool]]);
+const registry = new Map<string, ToolDefinition>([
+  [webSearchTool.name, webSearchTool],
+  [hcoResourcesTool.name, hcoResourcesTool],
+]);
 
 export function getTool(name: string): ToolDefinition | null {
   return registry.get(name) ?? null;

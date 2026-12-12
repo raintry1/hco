@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Mail, Instagram, MessageCircle, Github, Twitter, Facebook } from 'lucide-react';
+import { Mail, Instagram, MessageCircle, Github, Twitter, Facebook, Youtube } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { siteConfig, pageMetadata } from '@/lib/site-config';
 
@@ -11,7 +11,8 @@ export const metadata: Metadata = pageMetadata({
 
 const channels = [
   { icon: Mail, label: 'Email', value: 'hackerscolonynew@gmail.com', href: 'mailto:hackerscolonynew@gmail.com' },
-  { icon: Instagram, label: 'Instagram', value: '@hackers_colony_official', href: 'https://instagram.com/hackers_colony_official' },
+  { icon: Youtube, label: 'YouTube', value: '@hackers_colony_tech', href: siteConfig.links.youtube },
+  { icon: Instagram, label: 'Instagram', value: '@hackers_colony_official', href: siteConfig.links.instagram },
   { icon: Twitter, label: 'X (Twitter)', value: '@Hackers_Colony', href: siteConfig.links.twitter },
   { icon: Github, label: 'GitHub', value: 'Hackerscolonyofficial', href: siteConfig.links.github },
   { icon: MessageCircle, label: 'Discord', value: 'Join the server', href: siteConfig.links.discord },

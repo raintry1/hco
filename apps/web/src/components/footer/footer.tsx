@@ -1,6 +1,14 @@
 import Link from 'next/link';
 import { siteConfig } from '@/lib/site-config';
-import { Twitter, Github, MessageCircle, Mail, Facebook } from 'lucide-react';
+import {
+  Twitter,
+  Github,
+  MessageCircle,
+  Mail,
+  Facebook,
+  Instagram,
+  Youtube,
+} from 'lucide-react';
 
 /**
  * Every entry here points at a real, working destination. There is no
@@ -16,6 +24,7 @@ export function Footer() {
     Platform: [
       { label: 'Home', href: '/' },
       { label: 'Blog', href: '/blog' },
+      { label: 'Tools', href: '/tools' },
       { label: 'HiveMind', href: '/hivemind' },
       { label: 'Scout', href: '/scout' },
       { label: 'About', href: '/about' },
@@ -23,6 +32,8 @@ export function Footer() {
     ],
     Community: [
       { label: 'Discord', href: siteConfig.links.discord, external: true },
+      { label: 'YouTube', href: siteConfig.links.youtube, external: true },
+      { label: 'Instagram', href: siteConfig.links.instagram, external: true },
       { label: 'X (Twitter)', href: siteConfig.links.twitter, external: true },
       { label: 'GitHub', href: siteConfig.links.github, external: true },
       { label: 'Facebook', href: siteConfig.links.facebook, external: true },
@@ -41,6 +52,8 @@ export function Footer() {
   };
 
   const socialLinks = [
+    { icon: Youtube, href: siteConfig.links.youtube, label: 'YouTube', external: true },
+    { icon: Instagram, href: siteConfig.links.instagram, label: 'Instagram', external: true },
     { icon: Twitter, href: siteConfig.links.twitter, label: 'X (Twitter)', external: true },
     { icon: Github, href: siteConfig.links.github, label: 'GitHub', external: true },
     { icon: MessageCircle, href: siteConfig.links.discord, label: 'Discord', external: true },

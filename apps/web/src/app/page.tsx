@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowRight, Sparkles, Users, Zap, Newspaper } from 'lucide-react';
+import { ArrowRight, Sparkles, Users, Zap, Newspaper, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { HeroTerminal } from '@/components/home/hero-terminal';
 import { BlogCard } from '@/components/cards/blog-card';
 import { CoverImage } from '@/components/blog/cover-image';
 import { CategoryIcon } from '@/components/cards/category-icon';
 import { getPosts, getCategories } from '@/lib/api';
+import { HCO_TOOLS, HCO_TOOL_COUNT } from '@/lib/hco-tools';
 import { pageMetadata, siteConfig } from '@/lib/site-config';
 
 export const metadata: Metadata = pageMetadata({
@@ -80,6 +81,11 @@ const features = [
     cta: 'Get in touch',
   },
 ];
+
+/** Most-starred HCO tools, shown as a teaser on the home page. */
+const TOP_TOOLS = [...HCO_TOOLS]
+  .sort((a, b) => b.stars - a.stars || a.name.localeCompare(b.name))
+  .slice(0, 3);
 
 /** Small mono number pad used to keep the layout stable: "01", "02", … */
 function pad(n: number): string {
@@ -220,7 +226,7 @@ export default async function HomePage() {
           <div className="container-narrow">
             <div className="mb-5 flex items-end justify-between gap-4">
               <div>
-                <span className="hc-label">// Featured</span>
+                <span className="hc-label">{'// Featured'}</span>
                 <h2
                   id="featured-heading"
                   className="hc-display mt-2 text-2xl sm:text-3xl"
@@ -280,7 +286,7 @@ export default async function HomePage() {
           <div className="container-narrow">
             <div className="mb-5 flex items-end justify-between gap-4">
               <div>
-                <span className="hc-label">// Latest</span>
+                <span className="hc-label">{'// Latest'}</span>
                 <h2
                   id="latest-heading"
                   className="hc-display mt-2 text-2xl sm:text-3xl"
@@ -325,7 +331,7 @@ export default async function HomePage() {
           <div className="container-narrow">
             <div className="mb-5 flex items-end justify-between gap-4">
               <div>
-                <span className="hc-label">// Index</span>
+                <span className="hc-label">{'// Index'}</span>
                 <h2
                   id="categories-heading"
                   className="hc-display mt-2 text-2xl sm:text-3xl"
@@ -369,10 +375,60 @@ export default async function HomePage() {
         </section>
       )}
 
+      {/* ── Open-source tools ────────────────────────────────────────── */}
+      <section className="pt-12 lg:pt-16" aria-labelledby="tools-heading">
+        <div className="container-narrow">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <span className="hc-label">{'// Open source'}</span>
+              <h2 id="tools-heading" className="hc-display mt-2 text-2xl sm:text-3xl">
+                {HCO_TOOL_COUNT} tools on GitHub
+              </h2>
+              <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+                OSINT, web security, Termux, password auditing and forensics —
+                free to read, fork and learn from. For authorized testing only.
+              </p>
+            </div>
+            <Link
+              href="/tools"
+              className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-primary transition-opacity hover:opacity-80"
+            >
+              Browse all tools
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {TOP_TOOLS.map((tool) => (
+              <a
+                key={tool.name}
+                href={tool.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group flex flex-col rounded-xl border border-border bg-card/60 p-4 transition-colors hover:border-primary/50 hover:bg-card"
+              >
+                <span className="flex items-start justify-between gap-3">
+                  <span className="min-w-0 break-all font-mono text-[13px] font-bold text-foreground group-hover:text-primary">
+                    {tool.name}
+                  </span>
+                  <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] text-muted-foreground">
+                    <Star className="h-3 w-3 text-primary/70" aria-hidden="true" />
+                    {tool.stars}
+                  </span>
+                </span>
+                <span className="mt-1.5 line-clamp-2 text-[13px] leading-5 text-muted-foreground">
+                  {tool.description}
+                </span>
+              </a>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* ── Explore ──────────────────────────────────────────────────── */}
       <section className="pt-12 lg:pt-16" aria-labelledby="explore-heading">
         <div className="container-narrow">
-          <span className="hc-label">// Tools</span>
+          <span className="hc-label">{'// Tools'}</span>
           <h2 id="explore-heading" className="hc-display mt-2 text-2xl sm:text-3xl">
             Explore the colony
           </h2>
@@ -417,7 +473,7 @@ export default async function HomePage() {
           <div className="relative flex flex-wrap items-center justify-between gap-6">
             <div>
               <span className="font-mono text-[10px] font-extrabold uppercase tracking-[0.2em] opacity-70">
-                // Contribute
+                {'// Contribute'}
               </span>
               <h2
                 id="contribute-heading"
@@ -451,7 +507,7 @@ export default async function HomePage() {
 
       {/* ── Terminal demo ────────────────────────────────────────────── */}
       <section className="container-narrow pt-12 lg:pt-16" aria-labelledby="terminal-heading">
-        <span className="hc-label">// Live demo</span>
+        <span className="hc-label">{'// Live demo'}</span>
         <h2 id="terminal-heading" className="hc-display mt-2 text-2xl sm:text-3xl">
           Ask the colony
         </h2>
